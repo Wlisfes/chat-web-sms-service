@@ -99,6 +99,17 @@ export class SmsTemplateService {
         })
     }
 
+    /** 当前登录客户查询自己的短信模板详情。 */
+    public async httpBaseSmsTemplateResolver(
+        principal: AuthPrincipal,
+        body: SmsTemplateDto.ResolverMineSmsTemplateDto
+    ): Promise<SmsTemplateDto.SmsTemplateResponseDto> {
+        const userKeyId = this.resolveCustomerKeyId(principal)
+        const template = await this.smsTemplateUtilsService.findRequired(body.keyId)
+        this.assertCustomerTemplate(template, userKeyId)
+        return template
+    }
+
     /** 当前登录客户分页查询自己的短信模板。 */
     public async httpBaseSmsColumnMineTemplate(
         principal: AuthPrincipal,

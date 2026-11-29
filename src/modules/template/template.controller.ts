@@ -40,6 +40,18 @@ export class SmsTemplateController {
         return this.smsTemplateService.httpBaseSmsUpdateMineTemplate(principal, body)
     }
 
+    @ApiServiceDecorator(Post('mine/resolve'), {
+        operation: { summary: '当前登录客户查询自己的短信模板详情' },
+        request: { source: 'body', type: SmsTemplateDto.ResolverMineSmsTemplateDto },
+        response: { type: SmsTemplateDto.SmsTemplateResponseDto, description: '短信模板详情' }
+    })
+    public async httpBaseSmsTemplateResolver(
+        @CurrentPrincipal() principal: AuthPrincipal,
+        @Body() body: SmsTemplateDto.ResolverMineSmsTemplateDto
+    ): Promise<SmsTemplateDto.SmsTemplateResponseDto> {
+        return this.smsTemplateService.httpBaseSmsTemplateResolver(principal, body)
+    }
+
     @ApiServiceDecorator(Post('mine/column'), {
         operation: { summary: '当前登录客户分页查询自己的短信模板' },
         request: { source: 'body', type: SmsTemplateDto.ListMineSmsTemplateDto },

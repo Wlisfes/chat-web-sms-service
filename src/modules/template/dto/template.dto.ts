@@ -12,10 +12,20 @@ export class SmsTemplateEnumsResponseDto extends EnumsResponseDto({
 }) {}
 
 /** 当前登录客户新增短信模板入参：POST /template/mine/create。客户主键从网关身份解析。 */
-export class CreateMineSmsTemplateDto extends PickType(Schema.TbSmsTemplateDto, ['appKeyId', 'templateName', 'content', 'htmlContent'] as const) {}
+export class CreateMineSmsTemplateDto extends PickType(Schema.TbSmsTemplateDto, [
+    'appKeyId',
+    'templateName',
+    'content',
+    'htmlContent'
+] as const) {}
 
 /** 当前登录客户更新短信模板入参：POST /template/mine/update。已通过的模板不能修改。 */
-export class UpdateMineSmsTemplateDto extends PickType(Schema.TbSmsTemplateDto, ['keyId', 'templateName', 'content', 'htmlContent'] as const) {}
+export class UpdateMineSmsTemplateDto extends PickType(Schema.TbSmsTemplateDto, [
+    'keyId',
+    'templateName',
+    'content',
+    'htmlContent'
+] as const) {}
 
 /** 当前登录客户分页查询短信模板入参：POST /template/mine/column。 */
 export class ListMineSmsTemplateDto extends IntersectionType(
@@ -31,6 +41,15 @@ export class SelectMineSmsTemplateDto {
     @IsInt({ message: '短信应用主键必须是整数' })
     @Min(1, { message: '短信应用主键必须大于0' })
     appKeyId?: number
+}
+
+/** 当前登录客户查询短信模板详情入参：POST /template/mine/resolve。 */
+export class ResolverMineSmsTemplateDto {
+    @ApiProperty({ description: '短信模板主键', example: 1 })
+    @Type(() => Number)
+    @IsInt({ message: '短信模板主键必须是整数' })
+    @Min(1, { message: '短信模板主键必须大于0' })
+    keyId: number
 }
 
 /** 当前登录客户删除短信模板入参：POST /template/mine/delete。 */
