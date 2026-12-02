@@ -63,8 +63,8 @@ test('OpenAPI 请求和响应包含完整字段类型与示例', async () => {
             .map(([method, operation]) => ({ path, method, operation }))
     )
 
-    assert.equal(operations.length, 26)
-    assert.equal(operations.filter(({ operation }) => operation.requestBody).length, 23)
+    assert.equal(operations.length, 27)
+    assert.equal(operations.filter(({ operation }) => operation.requestBody).length, 24)
     assert.equal(operations.flatMap(({ operation }) => operation.parameters ?? []).filter(parameter => parameter.in === 'query').length, 0)
 
     for (const { path, method, operation } of operations) {

@@ -19,7 +19,12 @@ function createConsumer({ task, affected = 1 } = {}) {
             calls.push(['republish', value.keyId])
         }
     }
-    return { consumer: new SmsTaskConsumer(repository, {}, queue), calls }
+    const expand = {
+        async expandSendingTask(taskKeyId) {
+            calls.push(['expand', taskKeyId])
+        }
+    }
+    return { consumer: new SmsTaskConsumer(repository, {}, queue, expand), calls }
 }
 
 test('版本不一致的到点消息直接确认丢掉', async () => {

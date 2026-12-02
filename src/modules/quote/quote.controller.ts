@@ -3,12 +3,17 @@ import { AffectedResponseDataDto, ApiServiceDecorator, ApifoxController } from '
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { CurrentPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { SmsQuoteService } from '@/modules/quote/quote.service'
+import { SmsSendService } from '@/modules/send/send.service'
+import * as SmsSendDto from '@/modules/send/dto/send.dto'
 import * as Schema from '@wlisfes/chat-web-base-schema'
 import * as SmsQuoteDto from '@/modules/quote/dto/quote.dto'
 
 @ApifoxController('短信服务-短信报价', 'quote', { bearerAuth: true })
 export class SmsQuoteController {
-    constructor(private readonly smsQuoteService: SmsQuoteService) {}
+    constructor(
+        private readonly smsQuoteService: SmsQuoteService,
+        private readonly smsSendService: SmsSendService
+    ) {}
 
     @ApiServiceDecorator(Get('enums'), {
         operation: { summary: '获取短信报价静态枚举' },
@@ -91,5 +96,17 @@ export class SmsQuoteController {
     })
     public async httpBaseSmsColumnQuote(@Body() body: SmsQuoteDto.ListSmsQuoteDto) {
         return this.smsQuoteService.httpBaseSmsColumnQuote(body)
+    }
+
+    @ApiServiceDecorator(Post('mine/preview'), {
+        operation: { summary: '当前登录客户预览本次发送报价，不创建任务' },
+        request: { source: 'body', type: SmsSendDto.PreviewMineSmsQuoteDto },
+        response: { type: SmsSendDto.SmsQuotePreviewResponseDto, description: '按国家返回的实际金额和阻断原因' }
+    })
+    public async httpBaseSmsPreviewMineQuote(
+        @CurrentPrincipal() principal: AuthPrincipal,
+        @Body() body: SmsSendDto.PreviewMineSmsQuoteDto
+    ): Promise<SmsSendDto.SmsQuotePreviewResponseDto> {
+        return this.smsSendService.httpBaseSmsPreviewMineQuote(principal, body)
     }
 }

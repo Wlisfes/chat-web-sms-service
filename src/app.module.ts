@@ -16,6 +16,10 @@ import { AppService } from '@/app.service'
 import { FeignModule } from '@/feign/feign.module'
 import { SmsAppModule } from '@/modules/app/app.module'
 import { SmsTaskModule } from '@/modules/task/task.module'
+import { SmsBillingModule } from '@/modules/billing/billing.module'
+import { SmsFileModule } from '@/modules/file/file.module'
+import { SmsRecordModule } from '@/modules/record/record.module'
+import { SmsSendModule } from '@/modules/send/send.module'
 import { SmsTemplateModule } from '@/modules/template/template.module'
 
 @Module({
@@ -35,7 +39,11 @@ import { SmsTemplateModule } from '@/modules/template/template.module'
         AuthorizationModule,
         SmsAppModule,
         SmsTemplateModule,
+        SmsFileModule,
+        SmsBillingModule,
         SmsTaskModule,
+        SmsSendModule,
+        SmsRecordModule,
         DispatchModule,
         SmsQuoteModule,
         FeignModule

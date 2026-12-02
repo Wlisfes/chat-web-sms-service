@@ -30,6 +30,25 @@ yarn dev
 - `POST /api/sms/template/*`：客户短信模板
 - `POST /api/sms/quote/*`：短信报价草稿与正式报价
 
+客户侧 mine 接口不接受 userKeyId，身份与短信应用、短信模板 mine 接口一样从 token 的 uid 解析。内部 /task/create 和 /dispatch/submit 仍由调用方传 userKeyId。网关去掉 /api/sms 后，服务内路径如下。
+
+- POST /api/sms/file/mine/column：号码文件分页
+- POST /api/sms/file/mine/summary：文件数、可用号码、待处理
+- POST /api/sms/file/mine/upload：上传 CSV、TXT、XLSX，字段名 file
+- POST /api/sms/file/mine/delete：按 keyIds 或 keyId 删除
+- POST /api/sms/file/mine/resolve：详情和无效样例
+- POST /api/sms/file/mine/select：已校验文件，并返回 unavailableCount
+- POST /api/sms/quote/mine/preview：发送报价预览，不落任务。金额是实际金额
+- POST /api/sms/task/mine/create：创建 source=web 的发送任务
+- POST /api/sms/task/mine/column：当前客户的发送任务
+- POST /api/sms/task/mine/summary：待发送、发送中、已完成、失败
+- POST /api/sms/task/mine/resolve：任务详情
+- POST /api/sms/task/mine/cancel：取消待发送任务。已开始时 code 为 409
+- POST /api/sms/record/mine/column：打码后的发送记录
+- POST /api/sms/stat/mine/summary：按时间范围汇总，不返回按日序列
+
+号码文件对象存储读取本服务 Nacos garage 节点，键名与 Skyline 一致。库内金额仍放大一百万倍，mine 接口返回实际金额。
+
 服务间访问经 Gateway `/feign/sms/**`，由共享 `FeignClientSmsManager` 定义契约：`/feign/sms/app/count/resolve` 按客户统计短信应用数量，`/feign/sms/app/column/resolve` 按短信应用主键批量返回摘要（不含密钥和推送地址，供 SRM 路由绑定和选路使用）。
 
 服务通过 `@wlisfes/chat-web-base-schema` 的 `NacosModule` 读取 `chat-web-sms-service-development.yaml` 并注册实例。

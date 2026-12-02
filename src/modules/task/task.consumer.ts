@@ -2,6 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common'
 import { InjectRepository, Repository } from '@wlisfes/chat-web-base-schema/database'
 import { RabbitmqService } from '@wlisfes/chat-web-base-schema/rabbitmq'
 import { isPlanTimeDue } from '@/modules/task/task.utils.service'
+import { SmsTaskExpandService } from '@/modules/task/task.expand.service'
 import { SmsTaskQueueService, type SmsTaskQueuePayload } from '@/modules/task/task.queue.service'
 import { SMS_TASK_FIRE_QUEUE } from '@/modules/task/task.topology'
 import * as Schema from '@wlisfes/chat-web-base-schema'
@@ -18,7 +19,8 @@ export class SmsTaskConsumer implements OnApplicationBootstrap {
     constructor(
         @InjectRepository(Schema.TbSmsTask) private readonly repository: Repository<Schema.TbSmsTask>,
         private readonly rabbitmqService: RabbitmqService,
-        private readonly smsTaskQueueService: SmsTaskQueueService
+        private readonly smsTaskQueueService: SmsTaskQueueService,
+        private readonly smsTaskExpandService: SmsTaskExpandService
     ) {}
 
     public async onApplicationBootstrap(): Promise<void> {
@@ -57,6 +59,12 @@ export class SmsTaskConsumer implements OnApplicationBootstrap {
             return 'ack'
         }
         this.logger.log(`短信任务已到点：taskKeyId=${task.keyId}，version=${task.version}`)
+        try {
+            await this.smsTaskExpandService.expandSendingTask(task.keyId)
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error)
+            this.logger.error(`短信任务展开失败：taskKeyId=${task.keyId}，原因=${message}`)
+        }
         return 'ack'
     }
 

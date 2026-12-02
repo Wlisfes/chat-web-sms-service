@@ -13,6 +13,8 @@ const logger = new ReadableConsoleLogger({
 
 async function bootstrap() {
     const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger })
+    app.useBodyParser('json', { limit: '20mb' })
+    app.useBodyParser('urlencoded', { extended: true, limit: '20mb' })
     app.enableShutdownHooks()
     app.use(requestContextMiddleware)
     app.use(createRequestLoggingMiddleware(process.env.NACOS_SERVICE_NAME))

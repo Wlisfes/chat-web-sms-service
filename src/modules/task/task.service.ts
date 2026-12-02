@@ -61,6 +61,7 @@ export class SmsTaskService {
             planTime: body.planTime,
             status: Schema.TbSmsTaskStatus.PENDING,
             source: body.source,
+            inputMode: Schema.TbSmsTaskInputMode.MANUAL,
             fileKey: body.fileKey?.trim(),
             fileName: body.fileName?.trim(),
             totalCount: 0,
