@@ -112,3 +112,15 @@ test('对象存储写入失败后号码文件改为格式错误并记下原因',
     assert.equal(saved.patch.errorMessage, '对象存储写入失败')
     assert.notEqual(saved.patch.status, Schema.TbSmsNumberFileStatus.PARSING)
 })
+
+test('计费条数按内容计算：307 个 GSM7 基本字符和 135 个 UCS2 字符都是 2 条，扩展字符占 2 个 septet', () => {
+    const gsm7 = measureSmsContent('a'.repeat(307))
+    assert.equal(gsm7.encoding, 'GSM7')
+    assert.equal(gsm7.billingSegments, 2)
+    const ucs2 = measureSmsContent('你'.repeat(135))
+    assert.equal(ucs2.encoding, 'UCS2')
+    assert.equal(ucs2.billingSegments, 2)
+    assert.equal(measureSmsContent('a'.repeat(160)).billingSegments, 1)
+    assert.equal(measureSmsContent('a'.repeat(159) + '^').encoding, 'GSM7')
+    assert.equal(measureSmsContent('a'.repeat(159) + '^').billingSegments, 2)
+})

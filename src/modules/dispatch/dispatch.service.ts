@@ -39,6 +39,7 @@ export class DispatchService {
         const content = body.content.trim()
         const encoding = encodingResolve(content)
         const contentLength = Array.from(content).length
+        // 计费条数传入内容。传入字符数时，GSM7 扩展字符只会被当成 1 个 septet。
         return await this.publishSubmit({
             msgId: snowflakeResolve(),
             userKeyId: body.userKeyId,
@@ -52,7 +53,7 @@ export class DispatchService {
             content,
             contentLength,
             encoding,
-            segments: segmentsResolve(contentLength, encoding),
+            segments: segmentsResolve(content, encoding),
             price: body.price,
             submitTime: new Date().toISOString(),
             taskId: body.taskId,
@@ -61,13 +62,13 @@ export class DispatchService {
         })
     }
 
-    /** 用 faker 生成接收号码和内容；编码按内容判断，字符数和计费条数随之计算。 */
+    /** 用 faker 生成接收号码和内容。编码和计费条数都按内容计算，不把字符数传给计费函数。 */
     private createFakeMessage(): Pick<constants.MessageSubmitPayload, 'toNumber' | 'content' | 'contentLength' | 'encoding' | 'segments'> {
         const toNumber = `86${this.faker.helpers.fromRegExp('1[3-9][0-9]{9}')}`
         const content = this.fakeContent()
         const encoding = encodingResolve(content)
         const contentLength = Array.from(content).length
-        return { toNumber, content, contentLength, encoding, segments: segmentsResolve(contentLength, encoding) }
+        return { toNumber, content, contentLength, encoding, segments: segmentsResolve(content, encoding) }
     }
 
     /** 纯英文数字走 GSM7，中文等内容走 UCS2，编码由内容反推。 */

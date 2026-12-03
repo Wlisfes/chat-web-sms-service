@@ -47,7 +47,8 @@ export function measureSmsContent(content: string): {
 } {
     const encoding = encodingResolve(content) as Schema.TbSmsMessageEncoding
     const renderedLength = Array.from(content).length
-    return { encoding, renderedLength, billingSegments: segmentsResolve(renderedLength, encoding) }
+    // 计费条数必须传入内容。传入字符数时，GSM7 扩展字符只会被当成 1 个 septet。
+    return { encoding, renderedLength, billingSegments: segmentsResolve(content, encoding) }
 }
 
 /** 定时必须是未来的日期时间，不能只有时分。空值表示立即发送。 */
