@@ -192,31 +192,42 @@ export class SmsRecordService {
         }
     }
 
+    /** 失败原因最多 5 条。比例分母是该时间范围内的失败总数，不是前几名的合计。 */
     private async failureTop(userKeyId: number, range: { startTime?: Date; endTime?: Date }): Promise<SmsRecordDto.SmsStatFailureDto[]> {
-        const rows = await this.repository
-            .createQueryBuilder('t')
+        const failedTotal = await this.countFailures(userKeyId, range)
+        if (!failedTotal) {
+            return []
+        }
+        const rows = await this.failureQuery(userKeyId, range)
             .select('t.statusCode', 'statusCode')
             .addSelect('t.statusMessage', 'statusMessage')
             .addSelect('COUNT(1)', 'count')
-            .where('t.userKeyId = :userKeyId', { userKeyId })
-            .andWhere('t.submitTime >= :startTime AND t.submitTime <= :endTime', range)
-            .andWhere('t.sendStatus IN (:...failed)', {
-                failed: [Schema.TbSmsMessageSendStatus.REJECTED, Schema.TbSmsMessageSendStatus.FAILED]
-            })
             .groupBy('t.statusCode')
             .addGroupBy('t.statusMessage')
             .orderBy('count', 'DESC')
             .limit(5)
             .getRawMany<{ statusCode: string | null; statusMessage: string | null; count: string }>()
-        const failedTotal = rows.reduce((sum, row) => sum + (Number(row.count) || 0), 0)
-        if (!failedTotal) {
-            return []
-        }
         return rows.map(row => ({
             statusMessage: row.statusMessage || '—',
             statusCode: row.statusCode || '—',
             count: Number(row.count) || 0,
             ratio: Math.round(((Number(row.count) || 0) / failedTotal) * 10000) / 100
         }))
+    }
+
+    /** 时间范围内提交失败和发送失败的条数。失败原因为空的记录也计入。 */
+    private async countFailures(userKeyId: number, range: { startTime?: Date; endTime?: Date }): Promise<number> {
+        const row = await this.failureQuery(userKeyId, range).select('COUNT(1)', 'count').getRawOne<{ count: string }>()
+        return Number(row?.count) || 0
+    }
+
+    private failureQuery(userKeyId: number, range: { startTime?: Date; endTime?: Date }) {
+        return this.repository
+            .createQueryBuilder('t')
+            .where('t.userKeyId = :userKeyId', { userKeyId })
+            .andWhere('t.submitTime >= :startTime AND t.submitTime <= :endTime', range)
+            .andWhere('t.sendStatus IN (:...failed)', {
+                failed: [Schema.TbSmsMessageSendStatus.REJECTED, Schema.TbSmsMessageSendStatus.FAILED]
+            })
     }
 }

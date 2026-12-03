@@ -67,10 +67,9 @@ export class SmsFileService {
                 modifyBy: principal.uid
             })
         )
-        void this.finishParse(saved.keyId, checked.fileName, fileKey, checked.buffer, principal.uid).catch(error => {
-            const message = error instanceof Error ? error.message : String(error)
-            this.logger.error('号码文件解析失败：keyId=' + saved.keyId + '，原因=' + message)
-        })
+        void this.finishParse(saved.keyId, checked.fileName, fileKey, checked.buffer, principal.uid).catch(error =>
+            this.markParseFailed(saved.keyId, error, principal.uid)
+        )
         return presentNumberFile(saved)
     }
 
@@ -187,6 +186,29 @@ export class SmsFileService {
             throw new BadRequestException('仅支持 CSV、TXT、XLSX 文件，未保存')
         }
         return { buffer: file.buffer, fileName: fileName.slice(0, 255) }
+    }
+
+    /** 对象存储、解析或计数更新失败时改为格式错误。停在解析中的文件不能发送，也无法看出原因。 */
+    private async markParseFailed(keyId: number, error: unknown, uid: string): Promise<void> {
+        const message = error instanceof Error ? error.message : String(error)
+        this.logger.error('号码文件解析失败：keyId=' + keyId + '，原因=' + message)
+        try {
+            await this.repository.update(
+                { keyId },
+                {
+                    status: Schema.TbSmsNumberFileStatus.FORMAT_ERROR,
+                    errorMessage: (message || '号码文件解析失败').slice(0, 512),
+                    validCount: 0,
+                    invalidCount: 0,
+                    duplicateCount: 0,
+                    totalCount: 0,
+                    modifyBy: uid
+                }
+            )
+        } catch (updateError) {
+            const updateMessage = updateError instanceof Error ? updateError.message : String(updateError)
+            this.logger.error('号码文件解析失败后更新状态失败：keyId=' + keyId + '，原因=' + updateMessage)
+        }
     }
 
     private async finishParse(keyId: number, fileName: string, fileKey: string, buffer: Buffer, uid: string): Promise<void> {

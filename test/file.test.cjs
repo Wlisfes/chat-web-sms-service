@@ -62,3 +62,53 @@ test('定时必须是未来的日期时间，变量缺一不可', () => {
     assert.equal(measureSmsContent('hello').encoding, 'GSM7')
     assert.equal(measureSmsContent('你好').encoding, 'UCS2')
 })
+
+test('对象存储写入失败后号码文件改为格式错误并记下原因', async () => {
+    const { SmsFileService } = require('../dist/modules/file/file.service')
+    const Schema = require('@wlisfes/chat-web-base-schema')
+    let settle
+    const updated = new Promise(resolve => {
+        settle = resolve
+    })
+    const repository = {
+        create(data) {
+            return data
+        },
+        async save(data) {
+            return { ...data, keyId: 9, createTime: new Date('2026-12-03T04:00:00Z') }
+        },
+        async update(where, patch) {
+            settle({ where, patch })
+            return { affected: 1 }
+        }
+    }
+    const storage = {
+        createFileKey() {
+            return 'sms/nf/12/test-key'
+        },
+        async put(key) {
+            if (String(key).endsWith('.valid')) {
+                throw new Error('对象存储写入失败')
+            }
+        }
+    }
+    const service = new SmsFileService(repository, {}, {}, storage)
+    service.logger.error = () => {}
+    const uploaded = await service.httpBaseSmsUploadMineFile(
+        { uid: '12' },
+        {
+            buffer: Buffer.from('country_code,phone\n86,13800138000\n'),
+            size: Buffer.from('country_code,phone\n86,13800138000\n').length,
+            originalname: 'numbers.csv'
+        }
+    )
+    assert.equal(uploaded.status, Schema.TbSmsNumberFileStatus.PARSING)
+    const saved = await Promise.race([
+        updated,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('解析失败后状态没有更新')), 2000))
+    ])
+    assert.equal(saved.where.keyId, 9)
+    assert.equal(saved.patch.status, Schema.TbSmsNumberFileStatus.FORMAT_ERROR)
+    assert.equal(saved.patch.errorMessage, '对象存储写入失败')
+    assert.notEqual(saved.patch.status, Schema.TbSmsNumberFileStatus.PARSING)
+})
