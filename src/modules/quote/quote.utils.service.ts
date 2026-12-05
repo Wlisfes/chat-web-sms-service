@@ -1,14 +1,17 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
 import { InjectRepository, Brackets, DataBaseService, EntityManager } from '@wlisfes/chat-web-base-schema/database'
 import { QueryRunner, Repository, SelectQueryBuilder } from '@wlisfes/chat-web-base-schema/database'
+import { RedisService } from '@wlisfes/chat-web-base-schema/redis'
 import { isNotEmpty } from '@wlisfes/chat-web-base-schema/utils'
+import { SMS_QUOTE_RATE_KEY } from '@/modules/quote/quote.constants'
 import * as Schema from '@wlisfes/chat-web-base-schema'
 
 @Injectable()
 export class SmsQuoteUtilsService {
     constructor(
         @InjectRepository(Schema.TbSmsQuoteDraft) private readonly draftRepository: Repository<Schema.TbSmsQuoteDraft>,
-        private readonly database: DataBaseService
+        private readonly database: DataBaseService,
+        private readonly redisService: RedisService
     ) {}
 
     /**查询客户应用在指定国家/地区的现行报价（未作废、未失效，按生效时间取最新一条），作为草稿价格变更的对比基准。*/
@@ -45,6 +48,19 @@ export class SmsQuoteUtilsService {
             return Schema.TbSmsQuoteDraftChangeStatus.CURRENT
         }
         return Number(price) > Number(existing) ? Schema.TbSmsQuoteDraftChangeStatus.INCREASE : Schema.TbSmsQuoteDraftChangeStatus.DECREASE
+    }
+
+    /**页面只选到分钟，入库统一归到该分钟的 00 秒，避免秒和毫秒造成同一分钟内重复报价。*/
+    public fetchQuoteMinute(value?: Date | string | null): Date | null {
+        if (!isNotEmpty(value)) {
+            return null
+        }
+        const date = new Date(value)
+        if (Number.isNaN(date.getTime())) {
+            throw new BadRequestException('生效时间格式错误')
+        }
+        date.setSeconds(0, 0)
+        return date
     }
 
     /**报价时间统一截到秒再比较。草稿从库里读出的生效、失效时间会被格式化成秒，毫秒差不应当成时间变更。*/
@@ -197,6 +213,48 @@ export class SmsQuoteUtilsService {
             return Schema.TbSmsQuoteStatus.EFFECTIVE
         }
         return Schema.TbSmsQuoteStatus.PENDING
+    }
+
+    /**发送侧按应用、方向和 MCC 直接取报价，字段不存在时返回 null。*/
+    public async fetchQuoteRate(appKeyId: number, direction: 'up' | 'down', mcc: string): Promise<number | null> {
+        const value = await this.redisService.hGet(SMS_QUOTE_RATE_KEY, `${appKeyId}:${direction}:${mcc}`)
+        if (!isNotEmpty(value)) {
+            return null
+        }
+        const rate = Number(value)
+        return Number.isFinite(rate) ? rate : null
+    }
+
+    /**把当前已生效报价整表写入 Redis。同一应用、方向、MCC 只保留生效时间最新的一条，已失效和待生效的不写入。*/
+    public async refreshQuoteRates(now = new Date()): Promise<number> {
+        const repository = this.draftRepository.manager.getRepository(Schema.TbSmsQuote)
+        const quotes = await this.database.builder(repository, qb => {
+            qb.where('t.status <> :deleted', { deleted: Schema.TbSmsQuoteStatus.DELETED })
+            qb.andWhere('t.effectiveTime <= :now', { now })
+            qb.andWhere('(t.expiryTime IS NULL OR t.expiryTime > :now)', { now })
+            qb.orderBy('t.effectiveTime', 'DESC').addOrderBy('t.keyId', 'DESC')
+            return qb.getMany()
+        })
+        const fields: Record<string, number> = {}
+        const seen = new Set<string>()
+        for (const quote of quotes) {
+            const base = `${quote.appKeyId}`
+            const upField = `${base}:up:${quote.mcc}`
+            const downField = `${base}:down:${quote.mcc}`
+            if (!seen.has(upField)) {
+                seen.add(upField)
+                fields[upField] = quote.upLocal
+            }
+            if (!seen.has(downField)) {
+                seen.add(downField)
+                fields[downField] = quote.downLocal
+            }
+        }
+        await this.redisService.del(SMS_QUOTE_RATE_KEY)
+        if (Object.keys(fields).length > 0) {
+            await this.redisService.hMSet(SMS_QUOTE_RATE_KEY, fields)
+        }
+        return seen.size
     }
 
     /**按实时状态追加查询条件，不依赖库内状态是否已经刷新。*/

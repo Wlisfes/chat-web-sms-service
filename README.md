@@ -30,7 +30,7 @@ yarn dev
 - `POST /api/sms/template/*`：客户短信模板
 - `POST /api/sms/quote/*`：短信报价草稿与正式报价
 
-服务间访问经 Gateway `/feign/sms/**`，由共享 `FeignClientSmsManager` 定义契约：`/feign/sms/app/count/resolve` 按客户统计短信应用数量，`/feign/sms/app/column/resolve` 按短信应用主键批量返回摘要（不含密钥和推送地址，供 SRM 路由绑定和选路使用）。
+服务间访问经 Gateway `/feign/sms/**`，由共享 `FeignClientSmsManager` 定义契约：`/feign/sms/app/count/resolve` 按客户统计短信应用数量，`/feign/sms/app/column/resolve` 按短信应用主键批量返回摘要（不含密钥和推送地址，供 SRM 路由绑定和选路使用），`/feign/sms/quote/activate` 把到点的报价改为已生效或已失效并刷新报价缓存。
 
 服务通过 `@wlisfes/chat-web-base-schema` 的 `NacosModule` 读取 `chat-web-sms-service-development.yaml` 并注册实例。
 
@@ -39,6 +39,7 @@ yarn dev
 - 数据库 `chat-web-sms`，Nacos 节点 `database.chat-web-sms`；实体与增量 SQL 来自 `@wlisfes/chat-web-base-schema/chat-web-sms-mysql`。
 - 客户与客户配置通过 CRM Feign 查询，基础价格与汇率通过 Finance Feign 查询，使用 Nacos `gateway.feign.service_token` 服务凭据。
 - 短信应用密钥依赖 Nacos `server.secret`，必须与历史密文的加密值一致。
+- Redis 独占 index `7`，Nacos 节点 `redis.database` 必须为 `7`。现行报价缓存在 `chat-web-sms:quote:rate`，字段为 `应用主键:up|down:MCC`。
 
 ## 共享基础包
 

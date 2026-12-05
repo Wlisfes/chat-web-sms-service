@@ -21,7 +21,7 @@ SMS 是按 `chat-web-skyline-service` 工程基准开发的 NestJS 服务，只�
 
 机器配置位于 `/opt/chat-web-sms-service/.env`，从 `deploy/.env.example` 复制后填写。真实命名空间、密码和 Token 不得提交。
 
-首次启动前需要在 Nacos 创建 Data ID `chat-web-sms-service.yaml`（本地开发示例为 `chat-web-sms-service-development.yaml`）。必须包含 `database.chat-web-sms`、`gateway.feign`（含 `service_token`）、`gateway.principal` 和 `server.secret`。`server.secret` 用于短信应用密钥加密，必须与历史密文加密时的值一致。不要把真实密钥写入仓库。
+首次启动前需要在 Nacos 创建 Data ID `chat-web-sms-service.yaml`（本地开发示例为 `chat-web-sms-service-development.yaml`）。必须包含 `database.chat-web-sms`、`redis`、`gateway.feign`（含 `service_token`）、`gateway.principal` 和 `server.secret`。`server.secret` 用于短信应用密钥加密，必须与历史密文加密时的值一致。Redis 节点使用 `redis.host`、`redis.port`、`redis.database: 7`、`redis.tls` 和 `redis.connectTimeoutMs`，密码只放在该 Data ID 中。不要把真实密钥写入仓库。
 
 同机部署不要设置 `NACOS_REGISTER_IP`。留空后服务注册容器网卡 IP，供同一 Docker 网络中的 Gateway 访问。只有确认 Gateway 能直接访问该地址的 `5060` 时才填写。
 

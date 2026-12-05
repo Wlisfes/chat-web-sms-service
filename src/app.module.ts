@@ -2,7 +2,9 @@ import { AuthorizationGuard, AuthorizationModule, GatewayPrincipalGuard, Gateway
 import { forRootNacosRuntimeOptions, NacosModule } from '@wlisfes/chat-web-base-schema/nacos'
 import { HttpResponseModule } from '@wlisfes/chat-web-base-schema/interceptor'
 import { RabbitmqModule } from '@wlisfes/chat-web-base-schema/rabbitmq'
+import { RedisModule } from '@wlisfes/chat-web-base-schema/redis'
 import { SMS_RABBITMQ_VHOST } from '@/modules/dispatch/dispatch.constants'
+import { SMS_REDIS_DATABASE } from '@/modules/quote/quote.constants'
 import { DispatchModule } from '@/modules/dispatch/dispatch.module'
 import { setupSmsTopology } from '@/modules/dispatch/dispatch.topology'
 import { setupSmsTaskTopology } from '@/modules/task/task.topology'
@@ -24,6 +26,7 @@ import { SmsTemplateModule } from '@/modules/template/template.module'
         ConfigModule.forRoot({ isGlobal: true }),
         NacosModule.forRoot(forRootNacosRuntimeOptions(process.env)),
         DatabaseModule,
+        RedisModule.forRoot({ database: SMS_REDIS_DATABASE }),
         RabbitmqModule.forRoot({
             vhost: SMS_RABBITMQ_VHOST,
             setup: async channel => {

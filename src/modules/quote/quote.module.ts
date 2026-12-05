@@ -9,6 +9,7 @@ import { SmsQuoteUtilsService } from '@/modules/quote/quote.utils.service'
 @Module({
     imports: [FeignModule.register([FeignClientCrmManager, FeignClientFinanceManager]), SmsAppModule],
     controllers: [SmsQuoteController],
-    providers: [SmsQuoteService, SmsQuoteUtilsService]
+    providers: [SmsQuoteService, SmsQuoteUtilsService],
+    exports: [SmsQuoteService]
 })
 export class SmsQuoteModule {}

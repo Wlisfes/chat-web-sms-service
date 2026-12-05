@@ -196,7 +196,9 @@ export class SmsQuoteService {
                     manager.merge(Schema.TbSmsQuoteDraft, draft, { downUsd, downLocal: Math.round(downUsd * Number(draft.exchangeRate)) })
                 }
                 if (isNotEmpty(body.effectiveTime)) {
-                    manager.merge(Schema.TbSmsQuoteDraft, draft, { effectiveTime: new Date(body.effectiveTime) })
+                    manager.merge(Schema.TbSmsQuoteDraft, draft, {
+                        effectiveTime: this.smsQuoteUtilsService.fetchQuoteMinute(body.effectiveTime)
+                    })
                 }
                 manager.merge(Schema.TbSmsQuoteDraft, draft, { modifyBy: principal.uid })
                 return await manager.save(draft)
@@ -271,7 +273,9 @@ export class SmsQuoteService {
                 if (isNotEmpty(existing) && this.smsQuoteUtilsService.isQuoteUnchanged(draft, existing)) {
                     continue
                 }
-                const effectiveTime = isNotEmpty(draft.effectiveTime) ? new Date(draft.effectiveTime) : publishedTime
+                const effectiveTime = isNotEmpty(draft.effectiveTime)
+                    ? this.smsQuoteUtilsService.fetchQuoteMinute(draft.effectiveTime)
+                    : this.smsQuoteUtilsService.fetchQuoteMinute(publishedTime)
                 const expiryTime = isNotEmpty(draft.expiryTime) ? new Date(draft.expiryTime) : null
                 if (isNotEmpty(expiryTime) && expiryTime.getTime() <= effectiveTime.getTime()) {
                     throw new BadRequestException(`${draft.code} 报价失效时间必须晚于生效时间`)
@@ -327,6 +331,8 @@ export class SmsQuoteService {
                 quotes.push(quote)
             }
             await quoteRepository.save(quotes)
+            // 发布可能让报价立即生效或被替换，同步刷新发送侧使用的报价缓存。
+            await this.smsQuoteUtilsService.refreshQuoteRates(publishedTime)
             // 发布成功后草稿已转为正式报价，直接物理删除该批次草稿。
             await manager.getRepository(Schema.TbSmsQuoteDraft).delete({ draftBatchId: body.draftBatchId })
             await queryRunner.commitTransaction()
@@ -345,6 +351,28 @@ export class SmsQuoteService {
                 await queryRunner.release()
             }
         }
+    }
+
+    /**刷新报价状态并重建发送侧报价缓存。到点的待生效改为已生效，到点的已生效改为已失效。*/
+    public async httpBaseSmsQuoteActivate(): Promise<SmsQuoteDto.SmsQuoteActivateResponseDto> {
+        const now = new Date()
+        const activated = await this.quoteRepository
+            .createQueryBuilder()
+            .update(Schema.TbSmsQuote)
+            .set({ status: Schema.TbSmsQuoteStatus.EFFECTIVE })
+            .where('status = :pending', { pending: Schema.TbSmsQuoteStatus.PENDING })
+            .andWhere('effectiveTime <= :now', { now })
+            .andWhere('(expiryTime IS NULL OR expiryTime > :now)', { now })
+            .execute()
+        const expired = await this.quoteRepository
+            .createQueryBuilder()
+            .update(Schema.TbSmsQuote)
+            .set({ status: Schema.TbSmsQuoteStatus.EXPIRED })
+            .where('status <> :deleted', { deleted: Schema.TbSmsQuoteStatus.DELETED })
+            .andWhere('expiryTime IS NOT NULL AND expiryTime <= :now', { now })
+            .execute()
+        const cached = await this.smsQuoteUtilsService.refreshQuoteRates(now)
+        return { activated: activated.affected ?? 0, expired: expired.affected ?? 0, cached }
     }
 
     /**分页查询正式短信报价。*/
