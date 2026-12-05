@@ -251,6 +251,42 @@ test('重置短信应用密钥时加密保存并只返回本次明文', async ()
     assert.equal(smsAppUtilsService.decryptSecret(saved[0].secret), result.secret)
 })
 
+test('当前客户分页查询短信应用支持关键词、类型和状态筛选', async () => {
+    const { service } = createSmsAppTestContext()
+    const wheres = []
+    const qb = {
+        andWhere(sql, parameters) {
+            wheres.push([sql, parameters])
+            return this
+        },
+        orderBy() {
+            return this
+        },
+        skip() {
+            return this
+        },
+        take() {
+            return this
+        },
+        async getManyAndCount() {
+            return [[{ keyId: 1, appId: 'Ab12Cd34Ef56Gh78', secret: 'encrypted' }], 1]
+        }
+    }
+    service.database.builder = async (_repository, callback) => callback(qb)
+    const result = await service.httpBaseSmsColumnMineApp(
+        { uid: '5181000' },
+        { page: 1, size: 50, vague: ' Ab12 ', type: 'SOTP', status: 'ACTIVE' }
+    )
+    assert.deepEqual(wheres, [
+        ['t.userKeyId = :userKeyId', { userKeyId: 5181000 }],
+        ['(t.appName LIKE :vague OR t.appId LIKE :vague)', { vague: '%Ab12%' }],
+        ['t.status = :status', { status: 'ACTIVE' }],
+        ['t.type = :type', { type: 'SOTP' }]
+    ])
+    assert.equal(result.total, 1)
+    assert.equal(result.list[0].secret, undefined)
+})
+
 test('短信应用数量达到客户配置上限时拒绝创建并回滚', async () => {
     const { calls, service } = createSmsAppTestContext({ appCount: 5, smsAppLimit: 5 })
     await assert.rejects(

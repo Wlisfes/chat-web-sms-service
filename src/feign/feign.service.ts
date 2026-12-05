@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import { SmsQuoteService } from '@/modules/quote/quote.service'
 import { SmsTaskQueueService } from '@/modules/task/task.queue.service'
 import * as Schema from '@wlisfes/chat-web-base-schema'
 import { In, InjectRepository, Repository } from '@wlisfes/chat-web-base-schema/database'
@@ -9,7 +10,8 @@ import * as FeignSchema from '@wlisfes/chat-web-base-schema/feign'
 export class FeignService implements FeignSchema.FeignClientSmsImplementation {
     constructor(
         @InjectRepository(Schema.TbSmsApp) private readonly appRepository: Repository<Schema.TbSmsApp>,
-        private readonly smsTaskQueueService: SmsTaskQueueService
+        private readonly smsTaskQueueService: SmsTaskQueueService,
+        private readonly smsQuoteService: SmsQuoteService
     ) {}
 
     /**按客户主键统计短信应用数量**/
@@ -40,5 +42,13 @@ export class FeignService implements FeignSchema.FeignClientSmsImplementation {
         _input: FeignSchema.SmsTaskEnqueueInput
     ): Promise<FeignSchema.SmsTaskEnqueueResult> {
         return this.smsTaskQueueService.enqueueDue()
+    }
+
+    /**把到点的报价改为已生效或已失效，并刷新发送侧报价缓存。**/
+    public async httpBaseSmsQuoteActivate(
+        _authorization: string,
+        _input: FeignSchema.SmsQuoteActivateInput
+    ): Promise<FeignSchema.SmsQuoteActivateResult> {
+        return this.smsQuoteService.httpBaseSmsQuoteActivate()
     }
 }

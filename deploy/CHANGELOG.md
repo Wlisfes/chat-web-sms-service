@@ -1,5 +1,13 @@
 # SMS 部署变更记录
 
+## 2026-12-05：短信报价状态刷新与报价缓存
+
+- 影响机器：`chat-home-server`。
+- 变更内容：SMS 接入 Redis index `7`，现行报价写入 `chat-web-sms:quote:rate`。新增服务间接口 `POST /feign/sms/quote/activate`，由 Task 每分钟调用，把到点的待生效改为已生效、到点的报价改为已失效，并重建报价缓存。
+- 机器侧操作：在 Nacos `chat-web-sms-service.yaml` 增加 `redis` 节点，`redis.database` 固定为 `3`，密码只放在 Nacos。无需修改 `.env`。
+- 验证命令：`yarn test`；任务管理「财务中心」能看到「短信报价状态刷新定时任务」，手动触发后执行日志记录生效、失效和缓存数量。
+- 回滚方法：回退 SMS 与 Task 镜像。Redis 中的报价缓存可保留，确认无调用后删除 `chat-web-sms:quote:rate`。
+
 ## 2026-11-27：新增客户短信模板
 
 - 影响机器：`chat-home-server`。

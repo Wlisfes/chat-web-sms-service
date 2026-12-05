@@ -22,7 +22,7 @@ test('正式报价状态支持已失效筛选', async () => {
 
 test('正式报价状态按生效、失效时间实时计算', () => {
     const { SmsQuoteUtilsService } = require('../dist/modules/quote/quote.utils.service')
-    const service = new SmsQuoteUtilsService({}, {})
+    const service = new SmsQuoteUtilsService({}, {}, {})
     const now = new Date('2026-10-05T12:00:00+08:00')
     const at = value => new Date(value)
     assert.equal(
@@ -46,9 +46,54 @@ test('正式报价状态按生效、失效时间实时计算', () => {
     )
 })
 
+test('报价未变化时跳过发布，时间只比较到秒', () => {
+    const { SmsQuoteUtilsService } = require('../dist/modules/quote/quote.utils.service')
+    const service = new SmsQuoteUtilsService({}, {}, {})
+    const existing = {
+        upLocal: 7600,
+        downLocal: 7500,
+        effectiveTime: '2026-10-17 23:58:55.755',
+        expiryTime: null
+    }
+    assert.equal(
+        service.isQuoteUnchanged({ upLocal: 7600, downLocal: 7500, effectiveTime: '2026-10-17 23:58:55', expiryTime: null }, existing),
+        true
+    )
+    assert.equal(
+        service.isQuoteUnchanged(
+            { upLocal: '7600', downLocal: '7500', effectiveTime: '2026-10-17 23:58:55.000', expiryTime: undefined },
+            existing
+        ),
+        true
+    )
+    assert.equal(
+        service.isQuoteUnchanged({ upLocal: 7601, downLocal: 7500, effectiveTime: '2026-10-17 23:58:55', expiryTime: null }, existing),
+        false
+    )
+    assert.equal(
+        service.isQuoteUnchanged({ upLocal: 7600, downLocal: 7500, effectiveTime: '2026-10-18 00:00:00', expiryTime: null }, existing),
+        false
+    )
+    assert.equal(
+        service.isQuoteUnchanged(
+            { upLocal: 7600, downLocal: 7500, effectiveTime: '2026-10-17 23:58:55', expiryTime: '2026-12-01 00:00:00' },
+            existing
+        ),
+        false
+    )
+})
+
+test('报价生效时间归到分钟，秒和毫秒清零', () => {
+    const { SmsQuoteUtilsService } = require('../dist/modules/quote/quote.utils.service')
+    const service = new SmsQuoteUtilsService({}, {}, { async hGet() {}, async del() {}, async hMSet() {} })
+    assert.equal(service.fetchQuoteMinute('2026-12-05 19:18:36').toISOString(), new Date('2026-12-05 19:18:00').toISOString())
+    assert.equal(service.fetchQuoteMinute('2026-12-05T19:18:36.755+08:00').getSeconds(), 0)
+    assert.equal(service.fetchQuoteMinute(null), null)
+})
+
 test('报价草稿变更状态：无现行报价为新增，价格相同为未变，否则为增长或降低', () => {
     const { SmsQuoteUtilsService } = require('../dist/modules/quote/quote.utils.service')
-    const service = new SmsQuoteUtilsService({}, {})
+    const service = new SmsQuoteUtilsService({}, {}, {})
     assert.equal(service.fetchChangeStatus(320000, undefined), 'NEW')
     assert.equal(service.fetchChangeStatus(320000, 320000), 'CURRENT')
     assert.equal(service.fetchChangeStatus(320000, '320000'), 'CURRENT')

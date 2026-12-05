@@ -133,6 +133,18 @@ export class UpdateSmsQuoteDraftStatusDto extends IntersectionType(
     PickType(Schema.TbSmsQuoteDraftDto, ['status'])
 ) {}
 
+/** 定时刷新报价状态的结果：POST /feign/sms/quote/activate。 */
+export class SmsQuoteActivateResponseDto {
+    @ApiProperty({ description: '本次改为已生效的报价数', example: 3 })
+    activated: number
+
+    @ApiProperty({ description: '本次改为已失效的报价数', example: 1 })
+    expired: number
+
+    @ApiProperty({ description: '写入 Redis 的现行报价字段数', example: 6 })
+    cached: number
+}
+
 /** 发布短信报价草稿批次入参：POST /quote/publish。 */
 export class SmsQuoteDraftBatchDto {
     @ApiProperty({ description: '草稿批次ID', format: 'uuid', example: 'a56b8b36-1d86-4cf2-9c98-63f4134c83d0' })

@@ -769,10 +769,10 @@
     "@webassemblyjs/ast" "1.14.1"
     "@xtuc/long" "4.2.2"
 
-"@wlisfes/chat-web-base-schema@1.7.46":
-  version "1.7.46"
-  resolved "https://npm.pkg.github.com/download/@wlisfes/chat-web-base-schema/1.7.46/0a6ea324a9d6fcfbd9835d3b266ed21c26a8c44d#0a6ea324a9d6fcfbd9835d3b266ed21c26a8c44d"
-  integrity sha512-k7ARFBNxSkF9ZOX9arnaNcSlb/vtzZB5H/D2ArBBsLUfaBuZKoM6ed8ghnCxloW62zLmMeqOEBjfG5OGm1/nbg==
+"@wlisfes/chat-web-base-schema@1.7.49":
+  version "1.7.49"
+  resolved "https://npm.pkg.github.com/download/@wlisfes/chat-web-base-schema/1.7.49/02d6487d67a7ba92ac491d4174a70325fe43c515#02d6487d67a7ba92ac491d4174a70325fe43c515"
+  integrity sha512-YniRobyQgG/kF761DHdpvG5chVOfM89a59jjnquHyuwgdgif5hnuKi1zIWebqNSO+TJmz1mELLIXiRXmXStJtg==
   dependencies:
     "@opentelemetry/api" "^1.9.0"
     "@types/lodash" "^4.17.25"
