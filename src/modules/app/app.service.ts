@@ -210,7 +210,7 @@ export class SmsAppService {
     /**查询短信应用下拉选项；客户和类型都是可选过滤条件。*/
     public async httpBaseSmsSelectApp(body: SmsAppDto.SelectSmsAppDto): Promise<SmsAppDto.SmsAppSelectResponseDto[]> {
         return this.database.builder(this.repository, async qb => {
-            qb.select(['t.keyId', 't.userKeyId', 't.appId', 't.appName', 't.status', 't.type', 't.pushUrl'])
+            qb.select(['t.keyId', 't.userKeyId', 't.appId', 't.appName', 't.appAlias', 't.status', 't.type', 't.pushUrl'])
             if (isNotEmpty(body.userKeyId)) {
                 qb.andWhere('t.userKeyId = :userKeyId', { userKeyId: body.userKeyId })
             }

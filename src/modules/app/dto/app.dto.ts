@@ -79,6 +79,7 @@ export class SmsAppSelectResponseDto extends PickType(Schema.TbSmsAppDto, [
     'userKeyId',
     'appId',
     'appName',
+    'appAlias',
     'status',
     'type',
     'pushUrl'
