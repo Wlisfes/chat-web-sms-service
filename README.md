@@ -39,7 +39,7 @@ yarn dev
 - 数据库 `chat-web-sms`，Nacos 节点 `database.chat-web-sms`；实体与增量 SQL 来自 `@wlisfes/chat-web-base-schema/chat-web-sms-mysql`。
 - 客户与客户配置通过 CRM Feign 查询，基础价格与汇率通过 Finance Feign 查询，使用 Nacos `gateway.feign.service_token` 服务凭据。
 - 短信应用密钥依赖 Nacos `server.secret`，必须与历史密文的加密值一致。
-- Redis 独占 index `7`，Nacos 节点 `redis.database` 必须为 `7`。现行报价缓存在 `chat-web-sms:quote:rate`，字段为 `应用主键:up|down:MCC`。
+- Redis 独占 index `7`，Nacos 节点 `redis.database` 必须为 `7`。现行报价缓存在 `chat-web-sms:quote:rate`，字段为 `应用主键:up|down:MCC`。刷新时只写入或删除有变化的字段，内容相同时不改 Redis。
 
 ## 共享基础包
 

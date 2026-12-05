@@ -85,7 +85,7 @@ test('报价未变化时跳过发布，时间只比较到秒', () => {
 
 test('报价生效时间归到分钟，秒和毫秒清零', () => {
     const { SmsQuoteUtilsService } = require('../dist/modules/quote/quote.utils.service')
-    const service = new SmsQuoteUtilsService({}, {}, { async hGet() {}, async del() {}, async hMSet() {} })
+    const service = new SmsQuoteUtilsService({}, {}, { async hGet() {}, async eval() {} })
     assert.equal(service.fetchQuoteMinute('2026-12-05 19:18:36').toISOString(), new Date('2026-12-05 19:18:00').toISOString())
     assert.equal(service.fetchQuoteMinute('2026-12-05T19:18:36.755+08:00').getSeconds(), 0)
     assert.equal(service.fetchQuoteMinute(null), null)
@@ -100,4 +100,50 @@ test('报价草稿变更状态：无现行报价为新增，价格相同为未�
     assert.equal(service.fetchChangeStatus(320001, 320000), 'INCREASE')
     assert.equal(service.fetchChangeStatus(316406, 316400), 'INCREASE')
     assert.equal(service.fetchChangeStatus(7500, 7505), 'DECREASE')
+})
+
+test('报价缓存无变化时不写 Redis，有变化时一次原子替换', async () => {
+    const { SmsQuoteUtilsService } = require('../dist/modules/quote/quote.utils.service')
+    const { SMS_QUOTE_RATE_KEY, SMS_QUOTE_RATE_REPLACE_SCRIPT } = require('../dist/modules/quote/quote.constants')
+    const calls = []
+    const service = new SmsQuoteUtilsService(
+        { manager: { getRepository: () => ({}) } },
+        {
+            async builder(_repository, build) {
+                return build({
+                    where() {
+                        return this
+                    },
+                    andWhere() {
+                        return this
+                    },
+                    orderBy() {
+                        return this
+                    },
+                    addOrderBy() {
+                        return this
+                    },
+                    async getMany() {
+                        return [
+                            { appKeyId: 11, mcc: '460', upLocal: 30000, downLocal: 50000, effectiveTime: '2026-12-05 21:00:00', keyId: 2 },
+                            { appKeyId: 11, mcc: '460', upLocal: 10000, downLocal: 20000, effectiveTime: '2026-12-01 00:00:00', keyId: 1 }
+                        ]
+                    }
+                })
+            }
+        },
+        {
+            async eval(script, keys, args) {
+                calls.push({ script, keys, args })
+                return 2
+            }
+        }
+    )
+    const changed = await service.refreshQuoteRates(new Date('2026-12-05T21:30:00+08:00'))
+    assert.equal(changed, 2)
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].script, SMS_QUOTE_RATE_REPLACE_SCRIPT)
+    assert.deepEqual(calls[0].keys, [SMS_QUOTE_RATE_KEY])
+    assert.deepEqual(calls[0].args, ['11:up:460', 30000, '11:down:460', 50000])
+    assert.equal(calls[0].script.includes("redis.call('DEL'"), false)
 })

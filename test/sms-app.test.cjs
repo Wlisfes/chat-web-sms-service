@@ -287,6 +287,52 @@ test('当前客户分页查询短信应用支持关键词、类型和状态筛�
     assert.equal(result.list[0].secret, undefined)
 })
 
+test('报价生效只激活未激活应用，禁用应用保持原状态', async () => {
+    const { SmsAppUtilsService } = require('../dist/modules/app/app.utils.service')
+    const calls = []
+    const service = new SmsAppUtilsService({}, {}, {})
+    const manager = {
+        getRepository() {
+            return {
+                createQueryBuilder() {
+                    return {
+                        update(entity) {
+                            calls.push(['update', entity.name])
+                            return this
+                        },
+                        set(values) {
+                            calls.push(['set', values])
+                            return this
+                        },
+                        where(clause, params) {
+                            calls.push(['where', clause, params])
+                            return this
+                        },
+                        andWhere(clause, params) {
+                            calls.push(['andWhere', clause, params])
+                            return this
+                        },
+                        async execute() {
+                            calls.push(['execute'])
+                            return { affected: 1 }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert.equal(await service.activateAppsForEffectiveQuotes([], manager), 0)
+    assert.equal(calls.length, 0)
+    assert.equal(await service.activateAppsForEffectiveQuotes([11, 11, 12], manager, '30001'), 1)
+    assert.deepEqual(calls, [
+        ['update', 'TbSmsApp'],
+        ['set', { status: 'active', modifyBy: '30001' }],
+        ['where', 'keyId IN (:...appKeyIds)', { appKeyIds: [11, 12] }],
+        ['andWhere', 'status = :inactive', { inactive: 'inactive' }],
+        ['execute']
+    ])
+})
+
 test('短信应用数量达到客户配置上限时拒绝创建并回滚', async () => {
     const { calls, service } = createSmsAppTestContext({ appCount: 5, smsAppLimit: 5 })
     await assert.rejects(

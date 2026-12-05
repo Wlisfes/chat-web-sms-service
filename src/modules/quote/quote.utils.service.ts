@@ -3,7 +3,7 @@ import { InjectRepository, Brackets, DataBaseService, EntityManager } from '@wli
 import { QueryRunner, Repository, SelectQueryBuilder } from '@wlisfes/chat-web-base-schema/database'
 import { RedisService } from '@wlisfes/chat-web-base-schema/redis'
 import { isNotEmpty } from '@wlisfes/chat-web-base-schema/utils'
-import { SMS_QUOTE_RATE_KEY } from '@/modules/quote/quote.constants'
+import { SMS_QUOTE_RATE_KEY, SMS_QUOTE_RATE_REPLACE_SCRIPT } from '@/modules/quote/quote.constants'
 import * as Schema from '@wlisfes/chat-web-base-schema'
 
 @Injectable()
@@ -225,7 +225,7 @@ export class SmsQuoteUtilsService {
         return Number.isFinite(rate) ? rate : null
     }
 
-    /**把当前已生效报价整表写入 Redis。同一应用、方向、MCC 只保留生效时间最新的一条，已失效和待生效的不写入。*/
+    /**按当前已生效报价增量刷新 Redis。同一应用、方向、MCC 只保留生效时间最新的一条；与缓存一致时不写 Redis。*/
     public async refreshQuoteRates(now = new Date()): Promise<number> {
         const repository = this.draftRepository.manager.getRepository(Schema.TbSmsQuote)
         const quotes = await this.database.builder(repository, qb => {
@@ -250,11 +250,9 @@ export class SmsQuoteUtilsService {
                 fields[downField] = quote.downLocal
             }
         }
-        await this.redisService.del(SMS_QUOTE_RATE_KEY)
-        if (Object.keys(fields).length > 0) {
-            await this.redisService.hMSet(SMS_QUOTE_RATE_KEY, fields)
-        }
-        return seen.size
+        // 对比和替换在 Redis 内一次完成，避免先删后写的空窗，也避免发布和定时刷新互相覆盖。
+        const changed = await this.redisService.eval(SMS_QUOTE_RATE_REPLACE_SCRIPT, [SMS_QUOTE_RATE_KEY], Object.entries(fields).flat())
+        return Number(changed)
     }
 
     /**按实时状态追加查询条件，不依赖库内状态是否已经刷新。*/

@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomInt } from 'node:crypto'
 import { BadRequestException, ConflictException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common'
 import { InjectRepository, DataBaseService, EntityManager, QueryRunner, Repository } from '@wlisfes/chat-web-base-schema/database'
+import { SKYLINE_SYSTEM_UID } from '@wlisfes/chat-web-base-schema/feign'
 import { isNotEmpty } from '@wlisfes/chat-web-base-schema/utils'
 import { ConfigService } from '@nestjs/config'
 import * as constants from '@/modules/app/app.constants'
@@ -27,6 +28,27 @@ export class SmsAppUtilsService {
     /**释放短信应用创建锁。*/
     public async releaseCreateLock(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query('SELECT RELEASE_LOCK(?) AS released', [constants.SMS_APP_CREATE_LOCK])
+    }
+
+    /**报价生效后激活应用。只把未激活改为已激活，禁用应用保持原状态。*/
+    public async activateAppsForEffectiveQuotes(
+        appKeyIds: number[],
+        manager: EntityManager,
+        modifyBy = SKYLINE_SYSTEM_UID
+    ): Promise<number> {
+        const uniqueKeyIds = [...new Set(appKeyIds)]
+        if (uniqueKeyIds.length === 0) {
+            return 0
+        }
+        const result = await manager
+            .getRepository(Schema.TbSmsApp)
+            .createQueryBuilder()
+            .update(Schema.TbSmsApp)
+            .set({ status: Schema.TbSmsAppStatus.ACTIVE, modifyBy })
+            .where('keyId IN (:...appKeyIds)', { appKeyIds: uniqueKeyIds })
+            .andWhere('status = :inactive', { inactive: Schema.TbSmsAppStatus.INACTIVE })
+            .execute()
+        return result.affected ?? 0
     }
 
     /**查询必需的短信应用。*/
