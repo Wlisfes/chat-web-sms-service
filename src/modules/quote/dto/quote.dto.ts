@@ -141,7 +141,7 @@ export class SmsQuoteActivateResponseDto {
     @ApiProperty({ description: '本次改为已失效的报价数', example: 1 })
     expired: number
 
-    @ApiProperty({ description: '写入 Redis 的现行报价字段数', example: 6 })
+    @ApiProperty({ description: '本次写入或删除的 Redis 报价字段数，无变化时为 0', example: 6 })
     cached: number
 }
 

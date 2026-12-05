@@ -331,6 +331,11 @@ export class SmsQuoteService {
                 quotes.push(quote)
             }
             await quoteRepository.save(quotes)
+            // 没选生效时间时按发布时间立即生效，对应应用从「未激活」改为「已激活」。
+            const effectiveAppKeyIds = quotes
+                .filter(quote => quote.status === Schema.TbSmsQuoteStatus.EFFECTIVE)
+                .map(quote => quote.appKeyId)
+            await this.smsAppUtilsService.activateAppsForEffectiveQuotes(effectiveAppKeyIds, manager, principal.uid)
             // 发布可能让报价立即生效或被替换，同步刷新发送侧使用的报价缓存。
             await this.smsQuoteUtilsService.refreshQuoteRates(publishedTime)
             // 发布成功后草稿已转为正式报价，直接物理删除该批次草稿。
@@ -353,7 +358,7 @@ export class SmsQuoteService {
         }
     }
 
-    /**刷新报价状态并重建发送侧报价缓存。到点的待生效改为已生效，到点的已生效改为已失效。*/
+    /**刷新报价状态并增量更新发送侧报价缓存。到点的待生效改为已生效，到点的已生效改为已失效，有生效报价的未激活应用改为已激活。*/
     public async httpBaseSmsQuoteActivate(): Promise<SmsQuoteDto.SmsQuoteActivateResponseDto> {
         const now = new Date()
         const activated = await this.quoteRepository
@@ -364,6 +369,19 @@ export class SmsQuoteService {
             .andWhere('effectiveTime <= :now', { now })
             .andWhere('(expiryTime IS NULL OR expiryTime > :now)', { now })
             .execute()
+        // 不依赖本次更新行数：发布时已写成已生效、但应用仍未激活的，也要在这里补激活。
+        const effectiveQuotes = await this.quoteRepository
+            .createQueryBuilder('t')
+            .select('t.appKeyId', 'appKeyId')
+            .where('t.status = :effective', { effective: Schema.TbSmsQuoteStatus.EFFECTIVE })
+            .andWhere('t.effectiveTime <= :now', { now })
+            .andWhere('(t.expiryTime IS NULL OR t.expiryTime > :now)', { now })
+            .distinct(true)
+            .getRawMany<{ appKeyId: number | string }>()
+        await this.smsAppUtilsService.activateAppsForEffectiveQuotes(
+            effectiveQuotes.map(item => Number(item.appKeyId)),
+            this.quoteRepository.manager
+        )
         const expired = await this.quoteRepository
             .createQueryBuilder()
             .update(Schema.TbSmsQuote)

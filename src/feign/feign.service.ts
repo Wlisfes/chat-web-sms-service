@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common'
 import { SmsQuoteService } from '@/modules/quote/quote.service'
 import { SmsTaskQueueService } from '@/modules/task/task.queue.service'
-import * as Schema from '@wlisfes/chat-web-base-schema'
 import { In, InjectRepository, Repository } from '@wlisfes/chat-web-base-schema/database'
 import * as FeignSchema from '@wlisfes/chat-web-base-schema/feign'
+import * as Schema from '@wlisfes/chat-web-base-schema'
 
 /** SMS 服务对内 Feign 接口实现；凭据由共享客户端在分发前校验。 */
 @Injectable()
@@ -44,7 +44,7 @@ export class FeignService implements FeignSchema.FeignClientSmsImplementation {
         return this.smsTaskQueueService.enqueueDue()
     }
 
-    /**把到点的报价改为已生效或已失效，并刷新发送侧报价缓存。**/
+    /**把到点的报价改为已生效或已失效，并增量刷新发送侧报价缓存。**/
     public async httpBaseSmsQuoteActivate(
         _authorization: string,
         _input: FeignSchema.SmsQuoteActivateInput
