@@ -2,7 +2,7 @@ import { ApiProperty, IntersectionType, OmitType, PartialType, PickType } from '
 import { EnumsResponseDto, PageResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator'
 import { IsEnum, IsInt, IsOptional, Min } from 'class-validator'
 import { Type } from 'class-transformer'
-import { PageDto } from '@wlisfes/chat-web-base-schema/utils'
+import { PageDto, VagueDto } from '@wlisfes/chat-web-base-schema/utils'
 import * as Schema from '@wlisfes/chat-web-base-schema'
 
 /** 获取客户短信应用静态枚举响应：GET /app/enums。 */
@@ -29,9 +29,10 @@ export class UpdateSmsAppDto extends IntersectionType(
     keyId: number
 }
 
-/** 分页查询客户短信应用入参：POST /app/column。 */
+/** 分页查询客户短信应用入参：POST /app/column；vague 模糊匹配应用名称或应用ID。 */
 export class ListSmsAppDto extends IntersectionType(
     PageDto,
+    VagueDto,
     PartialType(PickType(Schema.TbSmsAppDto, ['userKeyId', 'appId', 'appAlias', 'status', 'type'] as const))
 ) {}
 
@@ -59,9 +60,10 @@ export class CreateMineSmsAppDto extends IntersectionType(
 /** 当前登录客户更新短信应用入参：POST /app/mine/update。 */
 export class UpdateMineSmsAppDto extends UpdateSmsAppDto {}
 
-/** 当前登录客户分页查询短信应用入参：POST /app/mine/column。 */
+/** 当前登录客户分页查询短信应用入参：POST /app/mine/column；vague 模糊匹配应用名称或应用ID。 */
 export class ListMineSmsAppDto extends IntersectionType(
     PageDto,
+    VagueDto,
     PartialType(PickType(Schema.TbSmsAppDto, ['appId', 'appAlias', 'status', 'type'] as const))
 ) {}
 

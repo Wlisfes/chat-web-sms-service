@@ -1,7 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable, Logger } from '@nestjs/common'
 import { InjectRepository, DataBaseService, Repository } from '@wlisfes/chat-web-base-schema/database'
 import { FeignClientCrmManager, resolveFeignServiceAuthorization } from '@wlisfes/chat-web-base-schema/feign'
-import { PageResult, isNotEmpty } from '@wlisfes/chat-web-base-schema/utils'
+import { PageResult, fetchVagueKeyword, isNotEmpty } from '@wlisfes/chat-web-base-schema/utils'
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { SmsAppUtilsService } from '@/modules/app/app.utils.service'
 import { ConfigService } from '@nestjs/config'
@@ -180,6 +180,11 @@ export class SmsAppService {
         return this.database.builder(this.repository, async qb => {
             if (isNotEmpty(body.userKeyId)) {
                 qb.andWhere('t.userKeyId = :userKeyId', { userKeyId: body.userKeyId })
+            }
+            // 关键词同时模糊匹配应用名称和应用ID，与客户端“应用名称/应用ID”搜索框对应。
+            const vague = fetchVagueKeyword(body.vague)
+            if (isNotEmpty(vague)) {
+                qb.andWhere('(t.appName LIKE :vague OR t.appId LIKE :vague)', { vague: `%${vague}%` })
             }
             if (isNotEmpty(body.appId?.trim())) {
                 qb.andWhere('t.appId LIKE :appId', { appId: `%${body.appId.trim()}%` })

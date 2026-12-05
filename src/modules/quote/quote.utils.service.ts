@@ -47,6 +47,27 @@ export class SmsQuoteUtilsService {
         return Number(price) > Number(existing) ? Schema.TbSmsQuoteDraftChangeStatus.INCREASE : Schema.TbSmsQuoteDraftChangeStatus.DECREASE
     }
 
+    /**报价时间统一截到秒再比较。草稿从库里读出的生效、失效时间会被格式化成秒，毫秒差不应当成时间变更。*/
+    public fetchQuoteSecond(value?: Date | string | null): number | null {
+        if (!isNotEmpty(value)) {
+            return null
+        }
+        return Math.floor(new Date(value).getTime() / 1000)
+    }
+
+    /**判断草稿相对现行报价是否没有任何业务变化：本币上下行价格、生效时间、失效时间都一致才跳过发布。*/
+    public isQuoteUnchanged(
+        draft: Pick<Schema.TbSmsQuoteDraft, 'upLocal' | 'downLocal' | 'effectiveTime' | 'expiryTime'>,
+        existing: Pick<Schema.TbSmsQuote, 'upLocal' | 'downLocal' | 'effectiveTime' | 'expiryTime'>
+    ): boolean {
+        return (
+            Number(draft.upLocal) === Number(existing.upLocal) &&
+            Number(draft.downLocal) === Number(existing.downLocal) &&
+            this.fetchQuoteSecond(draft.effectiveTime) === this.fetchQuoteSecond(existing.effectiveTime) &&
+            this.fetchQuoteSecond(draft.expiryTime) === this.fetchQuoteSecond(existing.expiryTime)
+        )
+    }
+
     /**报价币种金额换算为 USD 参照金额。汇率是 USD 到报价币种，两边都是放大百万倍的存储值。该金额只用于报表统计，不参与扣费。*/
     public fetchReferenceUsd(local: number, exchangeRate: number | string): number {
         const rate = Number(exchangeRate)

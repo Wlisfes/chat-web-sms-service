@@ -249,8 +249,28 @@ export class SmsQuoteService {
             }
             const quoteRepository = manager.getRepository(Schema.TbSmsQuote)
             const publishedTime = new Date()
+            // 一个批次可能覆盖多个客户应用，按应用分别取现行报价，避免跨应用串用。
+            const existingByScope = new Map<string, Schema.TbSmsQuote>()
+            const draftsByScope = new Map<string, Schema.TbSmsQuoteDraft[]>()
+            for (const draft of drafts) {
+                const key = `${draft.userKeyId}:${draft.appKeyId}`
+                draftsByScope.set(key, [...(draftsByScope.get(key) ?? []), draft])
+            }
+            for (const items of draftsByScope.values()) {
+                const { userKeyId, appKeyId } = items[0]
+                const scopeMap = await this.smsQuoteUtilsService.findExistingQuoteMap(
+                    { userKeyId, appKeyId, countryKeyIds: items.map(item => item.countryKeyId) },
+                    manager
+                )
+                scopeMap.forEach((quote, countryKeyId) => existingByScope.set(`${userKeyId}:${appKeyId}:${countryKeyId}`, quote))
+            }
             const quotes: Schema.TbSmsQuote[] = []
             for (const draft of drafts) {
+                const existing = existingByScope.get(`${draft.userKeyId}:${draft.appKeyId}:${draft.countryKeyId}`)
+                // 价格和生效、失效时间都没变的国家不重复发布，避免原价重发把现行报价整批作废。
+                if (isNotEmpty(existing) && this.smsQuoteUtilsService.isQuoteUnchanged(draft, existing)) {
+                    continue
+                }
                 const effectiveTime = isNotEmpty(draft.effectiveTime) ? new Date(draft.effectiveTime) : publishedTime
                 const expiryTime = isNotEmpty(draft.expiryTime) ? new Date(draft.expiryTime) : null
                 if (isNotEmpty(expiryTime) && expiryTime.getTime() <= effectiveTime.getTime()) {
@@ -263,13 +283,13 @@ export class SmsQuoteService {
                     deleted: Schema.TbSmsQuoteStatus.DELETED,
                     effectiveTime
                 }
-                // 新报价生效前尚未生效的旧报价会被替换，标记为已作废。
+                // 新生效时间不晚于旧报价时，旧报价会被替换，标记为已作废。时间按秒比较，毫秒差不算变更。
                 await quoteRepository
                     .createQueryBuilder()
                     .update(Schema.TbSmsQuote)
                     .set({ status: Schema.TbSmsQuoteStatus.DELETED, modifyBy: principal.uid })
                     .where('userKeyId = :userKeyId AND appKeyId = :appKeyId AND countryKeyId = :countryKeyId', scope)
-                    .andWhere('status <> :deleted AND effectiveTime >= :effectiveTime', scope)
+                    .andWhere("status <> :deleted AND effectiveTime >= DATE_FORMAT(:effectiveTime, '%Y-%m-%d %H:%i:%s')", scope)
                     .execute()
                 // 仍覆盖新生效时间的旧报价只截断失效时间，保留历史价格，状态由时间实时计算。
                 await quoteRepository
@@ -277,8 +297,8 @@ export class SmsQuoteService {
                     .update(Schema.TbSmsQuote)
                     .set({ expiryTime: effectiveTime, modifyBy: principal.uid })
                     .where('userKeyId = :userKeyId AND appKeyId = :appKeyId AND countryKeyId = :countryKeyId', scope)
-                    .andWhere('status <> :deleted AND effectiveTime < :effectiveTime', scope)
-                    .andWhere('(expiryTime IS NULL OR expiryTime > :effectiveTime)', scope)
+                    .andWhere("status <> :deleted AND effectiveTime < DATE_FORMAT(:effectiveTime, '%Y-%m-%d %H:%i:%s')", scope)
+                    .andWhere("(expiryTime IS NULL OR expiryTime > DATE_FORMAT(:effectiveTime, '%Y-%m-%d %H:%i:%s'))", scope)
                     .execute()
                 const quote = quoteRepository.create({
                     userKeyId: draft.userKeyId,
