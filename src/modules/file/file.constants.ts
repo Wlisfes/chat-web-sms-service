@@ -1,6 +1,9 @@
 /** 号码文件对象键前缀。同桶内与其他服务对象隔离。 */
 export const SMS_NUMBER_FILE_KEY_PREFIX = 'sms/sheet'
 
+/** 号码文件业务编号固定 16 位，由大小写字母和数字组成，不是对象键。 */
+export const SMS_NUMBER_FILE_ID_LENGTH = 16
+
 /** 经本服务中转上传的大小上限，与 Skyline 经服务上传上限一致。 */
 export const SMS_NUMBER_FILE_MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
