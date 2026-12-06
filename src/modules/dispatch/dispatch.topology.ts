@@ -1,4 +1,5 @@
-import type { ConfirmChannel } from 'amqplib'
+import { ConfirmChannel } from 'amqplib'
+import { setupSmsTaskTopology } from '@/modules/task/task.topology'
 import * as constants from '@/modules/dispatch/dispatch.constants'
 
 /**
@@ -16,4 +17,10 @@ export async function setupSmsTopology(channel: ConfirmChannel): Promise<void> {
         deadLetterRoutingKey: constants.SMS_SUBMIT_DEAD_ROUTING_KEY
     })
     await channel.bindQueue(constants.SMS_SUBMIT_QUEUE, constants.SMS_EXCHANGE, constants.SMS_SUBMIT_ROUTING_KEY)
+}
+
+/** 声明本服务全部 RabbitMQ 拓扑。投递队列和任务队列共用同一个连接。 */
+export async function setupSmsRabbitmqTopology(channel: ConfirmChannel): Promise<void> {
+    await setupSmsTopology(channel)
+    await setupSmsTaskTopology(channel)
 }

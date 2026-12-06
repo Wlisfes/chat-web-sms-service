@@ -55,7 +55,7 @@ export class SmsTemplateController {
     @ApiServiceDecorator(Post('mine/column'), {
         operation: { summary: '当前登录客户分页查询自己的短信模板' },
         request: { source: 'body', type: SmsTemplateDto.ListMineSmsTemplateDto },
-        response: { type: SmsTemplateDto.SmsTemplatePageResponseDto, description: '当前客户的短信模板分页数据' }
+        response: { type: SmsTemplateDto.SmsTemplatePageResponseDto, description: '当前客户的短信模板分页数据，列表项附带 appKeyIdOptions' }
     })
     public async httpBaseSmsColumnMineTemplate(
         @CurrentPrincipal() principal: AuthPrincipal,

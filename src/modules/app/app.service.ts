@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, Logger } from '@nestjs/common'
+import { ConflictException, Injectable, Logger } from '@nestjs/common'
 import { InjectRepository, DataBaseService, Repository } from '@wlisfes/chat-web-base-schema/database'
 import { FeignClientCrmManager, resolveFeignServiceAuthorization } from '@wlisfes/chat-web-base-schema/feign'
 import { PageResult, fetchVagueKeyword, isNotEmpty } from '@wlisfes/chat-web-base-schema/utils'
@@ -129,7 +129,7 @@ export class SmsAppService {
         principal: AuthPrincipal,
         body: SmsAppDto.CreateMineSmsAppDto
     ): Promise<SmsAppDto.SmsAppResponseDto> {
-        return this.httpBaseSmsCreateApp(principal, { ...body, userKeyId: this.resolveCustomerKeyId(principal) })
+        return this.httpBaseSmsCreateApp(principal, { ...body, userKeyId: this.smsAppUtilsService.resolveCustomerKeyId(principal) })
     }
 
     /** 当前登录客户更新自己的短信应用。 */
@@ -137,7 +137,7 @@ export class SmsAppService {
         principal: AuthPrincipal,
         body: SmsAppDto.UpdateMineSmsAppDto
     ): Promise<SmsAppDto.SmsAppResponseDto> {
-        await this.assertCustomerApp(principal, body.keyId)
+        await this.smsAppUtilsService.assertCustomerApp(principal, body.keyId)
         return this.httpBaseSmsUpdateApp(principal, body)
     }
 
@@ -146,7 +146,7 @@ export class SmsAppService {
         principal: AuthPrincipal,
         body: SmsAppDto.ListMineSmsAppDto
     ): Promise<PageResult<SmsAppDto.SmsAppResponseDto>> {
-        return this.httpBaseSmsColumnApp({ ...body, userKeyId: this.resolveCustomerKeyId(principal) })
+        return this.httpBaseSmsColumnApp({ ...body, userKeyId: this.smsAppUtilsService.resolveCustomerKeyId(principal) })
     }
 
     /** 当前登录客户查询自己的短信应用下拉。客户主键从网关身份解析，不接收 userKeyId。 */
@@ -154,25 +154,7 @@ export class SmsAppService {
         principal: AuthPrincipal,
         body: SmsAppDto.SelectMineSmsAppDto
     ): Promise<SmsAppDto.SmsAppSelectResponseDto[]> {
-        return this.httpBaseSmsSelectApp({ ...body, userKeyId: this.resolveCustomerKeyId(principal) })
-    }
-
-    /** 网关把 C 端客户主键放在 uid。 */
-    private resolveCustomerKeyId(principal: AuthPrincipal): number {
-        const userKeyId = Number(principal.uid)
-        if (!Number.isInteger(userKeyId) || userKeyId < 1) {
-            throw new ForbiddenException('当前登录客户无效')
-        }
-        return userKeyId
-    }
-
-    /** 更新前确认应用属于当前客户，避免用主键改到其他客户的应用。 */
-    private async assertCustomerApp(principal: AuthPrincipal, keyId: number): Promise<void> {
-        const userKeyId = this.resolveCustomerKeyId(principal)
-        const app = await this.smsAppUtilsService.findRequired(keyId)
-        if (app.userKeyId !== userKeyId) {
-            throw new ForbiddenException('无权操作该短信应用')
-        }
+        return this.httpBaseSmsSelectApp({ ...body, userKeyId: this.smsAppUtilsService.resolveCustomerKeyId(principal) })
     }
 
     /**分页查询客户短信应用。*/

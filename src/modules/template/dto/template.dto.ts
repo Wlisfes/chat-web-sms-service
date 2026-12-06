@@ -1,8 +1,8 @@
-import { ApiProperty, PartialType, PickType, IntersectionType } from '@nestjs/swagger'
+import { ApiProperty, OmitType, PartialType, PickType, IntersectionType } from '@nestjs/swagger'
 import { EnumsResponseDto, PageResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator'
 import { IsInt, IsOptional, Min } from 'class-validator'
 import { Type } from 'class-transformer'
-import { PageDto } from '@wlisfes/chat-web-base-schema/utils'
+import { PageDto, VagueDto } from '@wlisfes/chat-web-base-schema/utils'
 import * as Schema from '@wlisfes/chat-web-base-schema'
 
 /** 获取短信模板静态枚举响应：GET /template/enums。 */
@@ -27,9 +27,10 @@ export class UpdateMineSmsTemplateDto extends PickType(Schema.TbSmsTemplateDto, 
     'htmlContent'
 ] as const) {}
 
-/** 当前登录客户分页查询短信模板入参：POST /template/mine/column。 */
+/** 当前登录客户分页查询短信模板入参：POST /template/mine/column。vague 模糊匹配模板名称或模板ID。 */
 export class ListMineSmsTemplateDto extends IntersectionType(
     PageDto,
+    VagueDto,
     PartialType(PickType(Schema.TbSmsTemplateDto, ['appKeyId', 'templateId', 'templateName', 'type', 'audit'] as const))
 ) {}
 
@@ -64,8 +65,24 @@ export class DeleteMineSmsTemplateDto {
 /** 短信模板响应。 */
 export class SmsTemplateResponseDto extends Schema.TbSmsTemplateDto {}
 
+/** 模板分页附带的短信应用选项，不含应用密钥；应用不存在时只返回 keyId。 */
+export class SmsTemplateAppOptionResponseDto extends OmitType(Schema.TbSmsAppDto, ['secret'] as const) {}
+
+/** appendAppOptions 可指定返回的应用字段；keyId 始终返回，应用密钥不允许返回。 */
+export type SmsTemplateAppOptionField = keyof SmsTemplateAppOptionResponseDto
+
+/** 分页查询短信模板列表项：POST /template/mine/column。应用不存在时 appKeyIdOptions 只含 keyId。 */
+export class SmsTemplateColumnResponseDto extends SmsTemplateResponseDto {
+    @ApiProperty({
+        description: '所属短信应用（不含应用密钥），按 appKeyId 还原',
+        type: SmsTemplateAppOptionResponseDto,
+        required: false
+    })
+    appKeyIdOptions?: SmsTemplateAppOptionResponseDto
+}
+
 /** 分页查询短信模板响应：POST /template/mine/column。 */
 export class SmsTemplatePageResponseDto extends PageResponseDataDto {
-    @ApiProperty({ description: '短信模板列表', type: [SmsTemplateResponseDto] })
-    list: SmsTemplateResponseDto[]
+    @ApiProperty({ description: '短信模板列表', type: [SmsTemplateColumnResponseDto] })
+    list: SmsTemplateColumnResponseDto[]
 }
