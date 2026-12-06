@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common'
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { DataBaseService, InjectRepository, Repository } from '@wlisfes/chat-web-base-schema/database'
 import { fetchVagueKeyword, isNotEmpty, PageResult } from '@wlisfes/chat-web-base-schema/utils'
-import { normalizeSmsNumberFileName, parseSmsNumberFile } from '@/modules/file/file.parser'
 import { SmsFileUtilsService, type SmsUploadedNumberFile } from '@/modules/file/file.utils.service'
 import * as SmsFileDto from '@/modules/file/dto/file.dto'
 import * as Schema from '@wlisfes/chat-web-base-schema'
@@ -20,6 +19,11 @@ export class SmsFileService {
         return {
             statusOptions: Schema.TbSmsNumberFileStatusDefinition.options
         }
+    }
+
+    /** 生成号码文件模板。内容由服务端用 exceljs 写成 xlsx，不读本地文件。 */
+    public async httpBaseSmsDownloadMineFileTemplate(): Promise<Buffer> {
+        return this.smsFileUtilsService.buildSmsNumberFileTemplate()
     }
 
     /** 当前登录客户分页查询自己的号码文件。文件内容不返回，只返回对象键和校验统计。 */
@@ -49,28 +53,26 @@ export class SmsFileService {
     /** 当前登录客户上传号码文件。文件进 Garage，数据库只保存对象键和解析统计。 */
     public async httpBaseSmsUploadMineFile(principal: AuthPrincipal, file: SmsUploadedNumberFile): Promise<SmsFileDto.SmsFileResponseDto> {
         const userKeyId = this.smsFileUtilsService.resolveCustomerKeyId(principal)
-        const fileName = normalizeSmsNumberFileName(file?.originalname)
-        const parsed = parseSmsNumberFile(file?.buffer ?? Buffer.alloc(0))
+        const fileName = this.smsFileUtilsService.normalizeSmsNumberFileName(file?.originalname)
+        const parsed = await this.smsFileUtilsService.parseSmsNumberFile(file?.buffer ?? Buffer.alloc(0))
         const fileKey = this.smsFileUtilsService.buildObjectKey(userKeyId)
         await this.smsFileUtilsService.putNumberFile(file, fileKey)
         try {
-            const saved = await this.repository.save(
-                this.repository.create({
-                    userKeyId,
-                    fileName,
-                    fileKey,
-                    fileSize: file.size,
-                    status: parsed.status,
-                    validCount: parsed.validCount,
-                    invalidCount: parsed.invalidCount,
-                    duplicateCount: parsed.duplicateCount,
-                    totalCount: parsed.totalCount,
-                    errorMessage: parsed.errorMessage,
-                    createBy: principal.uid,
-                    modifyBy: principal.uid
-                })
-            )
-            return saved
+            const newFile = this.repository.create({
+                userKeyId,
+                fileName,
+                fileKey,
+                fileSize: file.size,
+                status: parsed.status,
+                validCount: parsed.validCount,
+                invalidCount: parsed.invalidCount,
+                duplicateCount: parsed.duplicateCount,
+                totalCount: parsed.totalCount,
+                errorMessage: parsed.errorMessage,
+                createBy: principal.uid,
+                modifyBy: principal.uid
+            })
+            return await this.repository.save(newFile)
         } catch (error) {
             await this.smsFileUtilsService.removeNumberFile(fileKey)
             throw error

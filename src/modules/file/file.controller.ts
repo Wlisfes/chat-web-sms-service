@@ -1,9 +1,10 @@
-import { BadRequestException, Body, Get, Post, UploadedFile, UseInterceptors } from '@nestjs/common'
+import { BadRequestException, Body, Get, Post, Res, UploadedFile, UseInterceptors } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
 import { ApiConsumes } from '@nestjs/swagger'
 import { ApiServiceDecorator, ApifoxController } from '@wlisfes/chat-web-base-schema/decorator'
 import { CurrentPrincipal, type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
-import { SMS_NUMBER_FILE_MAX_UPLOAD_BYTES } from '@/modules/file/file.constants'
+import { type Response } from 'express'
+import { SMS_NUMBER_FILE_MAX_UPLOAD_BYTES, SMS_NUMBER_FILE_TEMPLATE_NAME } from '@/modules/file/file.constants'
 import { SmsFileService } from '@/modules/file/file.service'
 import { type SmsUploadedNumberFile } from '@/modules/file/file.utils.service'
 import * as SmsFileDto from '@/modules/file/dto/file.dto'
@@ -11,6 +12,25 @@ import * as SmsFileDto from '@/modules/file/dto/file.dto'
 @ApifoxController('短信服务-号码文件', 'file', { bearerAuth: true })
 export class SmsFileController {
     constructor(private readonly smsFileService: SmsFileService) {}
+
+    @ApiServiceDecorator(Get('mine/template'), {
+        operation: { summary: '下载号码文件模板' },
+        response: {
+            type: String,
+            contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            envelope: false,
+            description: '第一列填写号码的 xlsx 模板'
+        },
+        produces: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+    })
+    public async httpBaseSmsDownloadMineFileTemplate(@Res() response: Response): Promise<void> {
+        const buffer = await this.smsFileService.httpBaseSmsDownloadMineFileTemplate()
+        response.set({
+            'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(SMS_NUMBER_FILE_TEMPLATE_NAME)}`
+        })
+        response.send(buffer)
+    }
 
     @ApiServiceDecorator(Get('enums'), {
         operation: { summary: '获取号码文件静态枚举' },
