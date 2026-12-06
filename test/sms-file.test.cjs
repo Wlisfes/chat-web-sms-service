@@ -69,3 +69,25 @@ test('号码文件名去掉路径并拒绝空名', () => {
     assert.equal(utils.normalizeSmsNumberFileName('C:\\temp\\numbers.csv'), 'numbers.csv')
     assert.throws(() => utils.normalizeSmsNumberFileName('..'), Error)
 })
+
+test('号码文件业务编号固定16位且不重复', async () => {
+    const utils = createUtils()
+    const seen = new Set()
+    utils.database = {
+        builder: async (_repository, callback) => callback({ where: () => ({ getExists: async () => false }) })
+    }
+    for (let index = 0; index < 20; index += 1) {
+        const fileId = await utils.generateSmsNumberFileId()
+        assert.match(fileId, /^[A-Za-z0-9]{16}$/)
+        assert.equal(seen.has(fileId), false)
+        seen.add(fileId)
+    }
+})
+
+test('号码文件名还原 multipart 的 latin1 中文名', () => {
+    const utils = createUtils()
+    const original = '号码文件模板-20261206194033.xlsx'
+    const latin1Name = Buffer.from(original, 'utf8').toString('latin1')
+    assert.equal(utils.normalizeSmsNumberFileName(latin1Name), original)
+    assert.equal(utils.normalizeSmsNumberFileName(original), original)
+})

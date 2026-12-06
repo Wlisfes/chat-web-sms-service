@@ -1,7 +1,17 @@
+import { randomInt } from 'node:crypto'
 import { DeleteObjectCommand, PutObjectCommand, S3Client, S3ServiceException } from '@aws-sdk/client-s3'
 import { allLocales, Faker } from '@faker-js/faker'
-import { BadGatewayException, BadRequestException, ForbiddenException, Inject, Injectable, PayloadTooLargeException } from '@nestjs/common'
+import {
+    BadGatewayException,
+    BadRequestException,
+    ConflictException,
+    ForbiddenException,
+    Inject,
+    Injectable,
+    PayloadTooLargeException
+} from '@nestjs/common'
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
+import { DataBaseService, InjectRepository, Repository } from '@wlisfes/chat-web-base-schema/database'
 import { moment } from '@wlisfes/chat-web-base-schema/utils'
 import { type SmsFileGarageConfig } from '@/modules/file/file.options'
 import * as Schema from '@wlisfes/chat-web-base-schema'
@@ -44,6 +54,9 @@ interface SmsNumberDirection {
 /** 只用于随机挑选国家方向，号码本身按模板数字位生成。 */
 const SMS_NUMBER_FAKER = new Faker({ locale: [allLocales.en] })
 
+/** 号码文件业务编号字符集，与短信应用 ID 一致。 */
+const SMS_NUMBER_FILE_ID_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+
 /** 日期分段补零，保证对象键按天可排序。 */
 function pad(value: number): string {
     return String(value).padStart(2, '0')
@@ -55,6 +68,8 @@ export class SmsFileUtilsService {
     private smsNumberDirections?: SmsNumberDirection[]
 
     constructor(
+        @InjectRepository(Schema.TbSmsNumberFile) private readonly repository: Repository<Schema.TbSmsNumberFile>,
+        private readonly database: DataBaseService,
         @Inject(FileConstants.S3) private readonly s3: S3Client,
         @Inject(FileConstants.S3_CONFIG) private readonly config: SmsFileGarageConfig
     ) {}
@@ -66,6 +81,20 @@ export class SmsFileUtilsService {
             throw new ForbiddenException('当前登录客户无效')
         }
         return userKeyId
+    }
+
+    /** 生成唯一的 16 位号码文件业务编号。对象键继续单独生成。 */
+    public async generateSmsNumberFileId(): Promise<string> {
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+            const fileId = Array.from({ length: FileConstants.SMS_NUMBER_FILE_ID_LENGTH }, () => {
+                return SMS_NUMBER_FILE_ID_CHARACTERS[randomInt(SMS_NUMBER_FILE_ID_CHARACTERS.length)]
+            }).join('')
+            const exists = await this.database.builder(this.repository, qb => qb.where('t.fileId = :fileId', { fileId }).getExists())
+            if (!exists) {
+                return fileId
+            }
+        }
+        throw new ConflictException('号码文件ID生成失败，请重试')
     }
 
     /** 生成客户隔离的对象键。文件名不进入键，避免超长和特殊字符。 */
@@ -225,13 +254,24 @@ export class SmsFileUtilsService {
         return direction.format.replace(/[^0-9#]/g, '').replace(/#/g, () => SMS_NUMBER_FAKER.string.numeric(1))
     }
 
-    /** 只保留文件名本身，去掉路径和首尾空白。 */
+    /** 只保留文件名本身，去掉路径和首尾空白。Multer 默认把 multipart 文件名按 latin1 解析，中文名要还原成 UTF-8。 */
     public normalizeSmsNumberFileName(value: string | undefined): string {
-        const name = (value ?? '').replace(/\\/g, '/').split('/').pop()?.trim() ?? ''
+        const decoded = this.decodeSmsNumberFileName(value)
+        const name = decoded.replace(/\\/g, '/').split('/').pop()?.trim() ?? ''
         if (!name || name === '.' || name === '..') {
             throw new BadRequestException('号码文件名不能为空')
         }
         return name.slice(0, 255)
+    }
+
+    /** multipart 文件名没有 charset 时按 latin1 字节还原 UTF-8。已经是合法中文名时保持原样。 */
+    private decodeSmsNumberFileName(value: string | undefined): string {
+        const name = value ?? ''
+        const decoded = Buffer.from(name, 'latin1').toString('utf8')
+        if (decoded.includes('\uFFFD')) {
+            return name
+        }
+        return decoded
     }
 
     /** 读取工作簿第一列。打不开或没有工作表时返回 undefined。表头不计入号码。 */
