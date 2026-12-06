@@ -59,6 +59,11 @@ test('不是 xlsx 的号码文件记为不可读', async () => {
     assert.equal(parsed.errorMessage, '文件不可读')
 })
 
+test('号码文件模板名用当前时间替换日期占位符', () => {
+    const utils = createUtils()
+    assert.equal(utils.buildSmsNumberFileTemplateName(new Date(2026, 11, 6, 18, 55, 44)), '号码文件模板-20261206185544.xlsx')
+})
+
 test('号码文件名去掉路径并拒绝空名', () => {
     const utils = createUtils()
     assert.equal(utils.normalizeSmsNumberFileName('C:\\temp\\numbers.csv'), 'numbers.csv')

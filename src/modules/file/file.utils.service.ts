@@ -2,6 +2,7 @@ import { DeleteObjectCommand, PutObjectCommand, S3Client, S3ServiceException } f
 import { allLocales, Faker } from '@faker-js/faker'
 import { BadGatewayException, BadRequestException, ForbiddenException, Inject, Injectable, PayloadTooLargeException } from '@nestjs/common'
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
+import { moment } from '@wlisfes/chat-web-base-schema/utils'
 import { type SmsFileGarageConfig } from '@/modules/file/file.options'
 import * as Schema from '@wlisfes/chat-web-base-schema'
 import * as FileConstants from '@/modules/file/file.constants'
@@ -140,6 +141,11 @@ export class SmsFileUtilsService {
             duplicateCount: valid.length - unique.size,
             totalCount: filled.length
         }
+    }
+
+    /** 生成号码文件模板下载名。${date} 用 dayjs 替换为当前本地时间，精确到秒。 */
+    public buildSmsNumberFileTemplateName(date = new Date()): string {
+        return FileConstants.SMS_NUMBER_FILE_TEMPLATE_NAME.replace('${date}', moment(date).format('YYYYMMDDHHmmss'))
     }
 
     /** 生成号码文件模板。第一列是号码，count 指定行数，code 指定国家方向。不传 code 时每行随机一个国家。 */

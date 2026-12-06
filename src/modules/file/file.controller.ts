@@ -4,14 +4,17 @@ import { ApiConsumes } from '@nestjs/swagger'
 import { ApiServiceDecorator, ApifoxController } from '@wlisfes/chat-web-base-schema/decorator'
 import { CurrentPrincipal, type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { type Response } from 'express'
-import { SMS_NUMBER_FILE_MAX_UPLOAD_BYTES, SMS_NUMBER_FILE_TEMPLATE_NAME } from '@/modules/file/file.constants'
+import { SMS_NUMBER_FILE_MAX_UPLOAD_BYTES } from '@/modules/file/file.constants'
 import { SmsFileService } from '@/modules/file/file.service'
-import { type SmsUploadedNumberFile } from '@/modules/file/file.utils.service'
+import { SmsFileUtilsService, type SmsUploadedNumberFile } from '@/modules/file/file.utils.service'
 import * as SmsFileDto from '@/modules/file/dto/file.dto'
 
 @ApifoxController('短信服务-号码文件', 'file', { bearerAuth: true })
 export class SmsFileController {
-    constructor(private readonly smsFileService: SmsFileService) {}
+    constructor(
+        private readonly smsFileService: SmsFileService,
+        private readonly smsFileUtilsService: SmsFileUtilsService
+    ) {}
 
     @ApiServiceDecorator(Get('mine/template'), {
         operation: { summary: '下载号码文件模板' },
@@ -31,7 +34,7 @@ export class SmsFileController {
         const buffer = await this.smsFileService.httpBaseSmsDownloadMineFileTemplate(query)
         response.set({
             'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(SMS_NUMBER_FILE_TEMPLATE_NAME)}`
+            'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(this.smsFileUtilsService.buildSmsNumberFileTemplateName())}`
         })
         response.send(buffer)
     }
