@@ -54,9 +54,9 @@ export class SmsFileService {
     public async httpBaseSmsUploadMineFile(principal: AuthPrincipal, file: SmsUploadedNumberFile): Promise<SmsFileDto.SmsFileResponseDto> {
         const userKeyId = this.smsFileUtilsService.resolveCustomerKeyId(principal)
         const fileName = this.smsFileUtilsService.normalizeSmsNumberFileName(file?.originalname)
-        const fileId = await this.smsFileUtilsService.generateSmsNumberFileId()
         const parsed = await this.smsFileUtilsService.parseSmsNumberFile(file?.buffer ?? Buffer.alloc(0))
         const fileKey = this.smsFileUtilsService.buildObjectKey(userKeyId)
+        const fileId = this.smsFileUtilsService.resolveSmsNumberFileId(fileKey)
         await this.smsFileUtilsService.putNumberFile(file, fileKey)
         try {
             const newFile = this.repository.create({

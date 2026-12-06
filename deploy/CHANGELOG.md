@@ -1,5 +1,14 @@
 # SMS 部署变更记录
 
+## 2026-12-06：号码文件 ID 改为对象键 UUID
+
+- 影响机器：`chat-home-server`。
+- 变更内容：`tb_sms_number_file.file_id` 由 16 位随机编号改为对象键末尾的 UUID，列宽改为 `varchar(36)`。已有占位编号从 `file_key` 回填。
+- 依赖：包含 `20261206210500__tb_sms_number_file__widen_file_id.sql` 的 `@wlisfes/chat-web-base-schema`。
+- 机器侧操作：部署时 apply-schema 自动执行增量 SQL。无需修改 `.env` 与 Nacos。
+- 验证命令：`yarn test`；上传号码文件后，返回的 `fileId` 与 `fileKey` 末尾 UUID 一致。
+- 回滚方法：回退 SMS 镜像。列宽不回滚，36 位 UUID 无法无损收窄为 16 位。
+
 ## 2026-12-06：号码文件存储桶改为 web
 
 - 影响机器：`chat-home-server`。
