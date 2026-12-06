@@ -20,8 +20,8 @@ const SMS_FILE_DEFAULT_ENDPOINT = 'http://chat-web-garage:3900'
 /** 必须与 garage.toml 的 s3_region 一致。 */
 const SMS_FILE_DEFAULT_REGION = 'garage'
 
-/** 与 Skyline 共用同一存储桶，对象键用 sms/number-file 前缀隔离。 */
-const SMS_FILE_DEFAULT_BUCKET = 'chat-web'
+/** 与 Skyline 共用同一存储桶，对象键用 sms/sheet 前缀隔离。Garage 全局别名是 web。 */
+const SMS_FILE_DEFAULT_BUCKET = 'web'
 
 /** 把 Nacos 对象、环境变量和默认值收敛成 Garage 连接配置。 */
 export function resolveSmsFileGarageConfig(

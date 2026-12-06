@@ -1,7 +1,27 @@
 import { ApiProperty, IntersectionType, PartialType, PickType } from '@nestjs/swagger'
+import { Type } from 'class-transformer'
+import { IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator'
 import { EnumsResponseDto, PageResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator'
 import { PageDto, VagueDto } from '@wlisfes/chat-web-base-schema/utils'
 import * as Schema from '@wlisfes/chat-web-base-schema'
+
+/** 下载号码文件模板入参：GET /file/mine/template。count 是要生成的号码行数，不传时按 0 生成空模板。code 是国家方向，传入时只生成该方向号码。 */
+export class DownloadMineSmsFileTemplateDto {
+    @ApiProperty({ description: '生成的号码行数，不传时按 0 生成空模板', required: false, example: 10 })
+    @IsOptional()
+    @Type(() => Number)
+    @IsInt({ message: '号码行数必须是整数' })
+    @Min(0, { message: '号码行数不能小于0' })
+    @Max(500000, { message: '号码行数不能超过50万' })
+    count?: number
+
+    @ApiProperty({ description: '国家方向国际区号，不传时随机生成不同国家号码', required: false, example: '86' })
+    @IsOptional()
+    @IsString({ message: '国家方向必须是字符串' })
+    @MaxLength(4, { message: '国家方向长度不能超过4位' })
+    @Matches(/^[1-9]\d{0,3}$/, { message: '国家方向必须是1到4位数字' })
+    code?: string
+}
 
 /** 获取号码文件静态枚举响应：GET /file/enums。 */
 export class SmsFileEnumsResponseDto extends EnumsResponseDto({

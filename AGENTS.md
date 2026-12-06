@@ -158,7 +158,7 @@
 - 每个 HTTP 服务提供 Swagger；公开路由、环境变量和部署方式必须同步更新 README。
 - Docker 容器使用非 root 用户；所有业务服务归属同一个 `chat-web-service` Compose 项目并接入 `chat-web-infrastructure` 外部网络。
 - 各服务由独立 Compose 文件部署时禁止使用 `--remove-orphans`，避免部署一个服务时删除同组的其他微服务。
-- 服务部署完成后，必须把部署结果推送到已接入的微信机器人：仓库名、版本号、流水线结果和失败原因。推送走 DSH-IM 主动投递接口 `POST http://127.0.0.1:57372/api/dsh-im/delivery/messages`，请求体为 `{ botId, targetId, text }`。`botId` 取 `C:\Users\admin\.dsh\integrations\dsh-weixin\config.json` 中已接入账号的 `botId`；`targetId` 取该机器人在 DSH-IM 设置页保存的投递目标，当前尚未配置，配置后把别名补进本条。机器人离线或目标未配置时在会话中说明，不得因此判定部署失败，也不得把凭据、Token 或密钥写进推送内容。
+- 服务部署完成后，必须把部署结果推送到已接入的微信机器人：仓库名、版本号、流水线结果和失败原因。推送走当前 DSH Host 的主动投递接口 `POST http://127.0.0.1:<Host端口>/api/dsh-im/delivery/messages`，请求体为 `{ botId, targetId, text }`。端口以 Host 启动时显示的地址为准，当前为 `54302`，不要使用已失效的 `57372`。调用参数固定为 `botId` `wx_50e70c12ef3b276b79c5cbfb`、`targetId` `tgt_510631a97058c782`，对应 `C:\Users\admin\.dsh\integrations\dsh-weixin\workspaces.json` 中已保存的投递目标。机器人离线或接口不可达时在会话中说明，不得因此判定部署失败，也不得把凭据、Token 或密钥写进推送内容。
 
 ## 代码验证与分支规则
 
@@ -166,6 +166,7 @@
 - 远程仓库只保留 `main`、`developer` 两个长期分支；需求开发使用的临时分支必须先合并到 `developer`，发布时同步合并到 `main`，两边合并并验证通过后立即删除临时分支（远程和本地），不得保留其他长期或已完成分支。
 - 单个小功能、样式调整或普通缺陷修复完成后，只提交并推送到 `developer`，不得立即合并 `main` 或触发构建部署流水线；应累计一批已完成且验证通过的改动后统一发布。只有用户明确要求发布/部署，或确属需要立即上线的紧急修复时，才允许单独合并 `main` 并触发流水线。
 - 至少执行格式检查、TypeScript 类型检查和 Nest 构建。
+- Agent 为验证自行启动的本地服务、watch 进程、临时容器或端口监听，验证结束后必须立即关闭，并确认端口不再监听；不得留给用户手动清理，也不得因此重启或停止用户原本正在运行的进程。
 - 涉及代理、数据库、服务发现或部署时，必须增加对应的运行级验证。
 - 修改公共工程规约时，同步检查所有现有微服务，避免只修新项目而留下配置分叉。
 
