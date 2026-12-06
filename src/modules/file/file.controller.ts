@@ -1,0 +1,47 @@
+import { BadRequestException, Body, Get, Post, UploadedFile, UseInterceptors } from '@nestjs/common'
+import { FileInterceptor } from '@nestjs/platform-express'
+import { ApiConsumes } from '@nestjs/swagger'
+import { ApiServiceDecorator, ApifoxController } from '@wlisfes/chat-web-base-schema/decorator'
+import { CurrentPrincipal, type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
+import { SMS_NUMBER_FILE_MAX_UPLOAD_BYTES } from '@/modules/file/file.constants'
+import { SmsFileService } from '@/modules/file/file.service'
+import { type SmsUploadedNumberFile } from '@/modules/file/file.utils.service'
+import * as SmsFileDto from '@/modules/file/dto/file.dto'
+
+@ApifoxController('短信服务-号码文件', 'file', { bearerAuth: true })
+export class SmsFileController {
+    constructor(private readonly smsFileService: SmsFileService) {}
+
+    @ApiServiceDecorator(Get('enums'), {
+        operation: { summary: '获取号码文件静态枚举' },
+        response: { type: SmsFileDto.SmsFileEnumsResponseDto, description: '号码文件静态枚举' }
+    })
+    public async httpBaseSmsFileEnums(): Promise<SmsFileDto.SmsFileEnumsResponseDto> {
+        return this.smsFileService.httpBaseSmsFileEnums()
+    }
+
+    @ApiServiceDecorator(Post('mine/column'), {
+        operation: { summary: '当前登录客户分页查询自己的号码文件' },
+        request: { source: 'body', type: SmsFileDto.ListMineSmsFileDto },
+        response: { type: SmsFileDto.SmsFilePageResponseDto, description: '当前客户的号码文件分页数据' }
+    })
+    public async httpBaseSmsColumnMineFile(@CurrentPrincipal() principal: AuthPrincipal, @Body() body: SmsFileDto.ListMineSmsFileDto) {
+        return this.smsFileService.httpBaseSmsColumnMineFile(principal, body)
+    }
+
+    @ApiConsumes('multipart/form-data')
+    @ApiServiceDecorator(Post('mine/upload'), {
+        operation: { summary: '当前登录客户上传号码文件' },
+        response: { type: SmsFileDto.SmsFileResponseDto, description: '上传后的号码文件记录' }
+    })
+    @UseInterceptors(FileInterceptor('file', { limits: { fileSize: SMS_NUMBER_FILE_MAX_UPLOAD_BYTES } }))
+    public async httpBaseSmsUploadMineFile(
+        @CurrentPrincipal() principal: AuthPrincipal,
+        @UploadedFile() file: SmsUploadedNumberFile
+    ): Promise<SmsFileDto.SmsFileResponseDto> {
+        if (!file) {
+            throw new BadRequestException('上传文件不能为空')
+        }
+        return this.smsFileService.httpBaseSmsUploadMineFile(principal, file)
+    }
+}

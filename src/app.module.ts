@@ -17,6 +17,7 @@ import { AppController } from '@/app.controller'
 import { AppService } from '@/app.service'
 import { FeignModule } from '@/feign/feign.module'
 import { SmsAppModule } from '@/modules/app/app.module'
+import { SmsFileModule } from '@/modules/file/file.module'
 import { SmsTaskModule } from '@/modules/task/task.module'
 import { SmsTemplateModule } from '@/modules/template/template.module'
 
@@ -37,6 +38,7 @@ import { SmsTemplateModule } from '@/modules/template/template.module'
         GatewayPrincipalModule,
         AuthorizationModule,
         SmsAppModule,
+        SmsFileModule,
         SmsTemplateModule,
         SmsTaskModule,
         DispatchModule,

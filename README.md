@@ -27,6 +27,7 @@ yarn dev
 对外访问经 Gateway `/api/sms/**`：
 
 - `POST /api/sms/app/*`：客户短信应用
+- `POST /api/sms/file/*`：客户号码文件
 - `POST /api/sms/template/*`：客户短信模板
 - `POST /api/sms/quote/*`：短信报价草稿与正式报价
 
