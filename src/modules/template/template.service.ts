@@ -1,8 +1,8 @@
 import { ConflictException, Injectable } from '@nestjs/common'
-import { InjectRepository, DataBaseService, Repository } from '@wlisfes/chat-web-base-schema/database'
-import { PageResult, isNotEmpty } from '@wlisfes/chat-web-base-schema/utils'
-import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { AffectedResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator'
+import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
+import { DataBaseService, InjectRepository, Repository } from '@wlisfes/chat-web-base-schema/database'
+import { fetchVagueKeyword, isNotEmpty, PageResult } from '@wlisfes/chat-web-base-schema/utils'
 import { SmsAppUtilsService } from '@/modules/app/app.utils.service'
 import { SmsTemplateUtilsService } from '@/modules/template/template.utils.service'
 import * as SmsTemplateDto from '@/modules/template/dto/template.dto'
@@ -110,16 +110,20 @@ export class SmsTemplateService {
         return template
     }
 
-    /** 当前登录客户分页查询自己的短信模板。 */
+    /** 当前登录客户分页查询自己的短信模板；所属应用通过短信应用 Feign 还原为 appKeyIdOptions。 */
     public async httpBaseSmsColumnMineTemplate(
         principal: AuthPrincipal,
         body: SmsTemplateDto.ListMineSmsTemplateDto
-    ): Promise<PageResult<SmsTemplateDto.SmsTemplateResponseDto>> {
+    ): Promise<PageResult<SmsTemplateDto.SmsTemplateColumnResponseDto>> {
         const userKeyId = this.smsTemplateUtilsService.resolveCustomerKeyId(principal)
         return this.database.builder(this.repository, async qb => {
             qb.andWhere('t.userKeyId = :userKeyId', { userKeyId })
             if (isNotEmpty(body.appKeyId)) {
                 qb.andWhere('t.appKeyId = :appKeyId', { appKeyId: body.appKeyId })
+            }
+            const vague = fetchVagueKeyword(body.vague)
+            if (isNotEmpty(vague)) {
+                qb.andWhere('(t.templateName LIKE :vague OR t.templateId LIKE :vague)', { vague: `%${vague}%` })
             }
             if (isNotEmpty(body.templateId?.trim())) {
                 qb.andWhere('t.templateId LIKE :templateId', { templateId: `%${body.templateId.trim()}%` })
@@ -137,6 +141,7 @@ export class SmsTemplateService {
             qb.skip((body.page - 1) * body.size)
             qb.take(body.size)
             return await qb.getManyAndCount().then(async ([list, total]) => {
+                await this.smsTemplateUtilsService.appendAppOptions(list, ['appKeyId'], ['keyId', 'appId', 'appName'])
                 return { page: body.page, size: body.size, total, list }
             })
         })
