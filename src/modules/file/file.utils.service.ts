@@ -1,17 +1,8 @@
-import { randomInt } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { DeleteObjectCommand, PutObjectCommand, S3Client, S3ServiceException } from '@aws-sdk/client-s3'
 import { allLocales, Faker } from '@faker-js/faker'
-import {
-    BadGatewayException,
-    BadRequestException,
-    ConflictException,
-    ForbiddenException,
-    Inject,
-    Injectable,
-    PayloadTooLargeException
-} from '@nestjs/common'
+import { BadGatewayException, BadRequestException, ForbiddenException, Inject, Injectable, PayloadTooLargeException } from '@nestjs/common'
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
-import { DataBaseService, InjectRepository, Repository } from '@wlisfes/chat-web-base-schema/database'
 import { moment } from '@wlisfes/chat-web-base-schema/utils'
 import { type SmsFileGarageConfig } from '@/modules/file/file.options'
 import * as Schema from '@wlisfes/chat-web-base-schema'
@@ -54,9 +45,6 @@ interface SmsNumberDirection {
 /** 只用于随机挑选国家方向，号码本身按模板数字位生成。 */
 const SMS_NUMBER_FAKER = new Faker({ locale: [allLocales.en] })
 
-/** 号码文件业务编号字符集，与短信应用 ID 一致。 */
-const SMS_NUMBER_FILE_ID_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
-
 /** 日期分段补零，保证对象键按天可排序。 */
 function pad(value: number): string {
     return String(value).padStart(2, '0')
@@ -68,8 +56,6 @@ export class SmsFileUtilsService {
     private smsNumberDirections?: SmsNumberDirection[]
 
     constructor(
-        @InjectRepository(Schema.TbSmsNumberFile) private readonly repository: Repository<Schema.TbSmsNumberFile>,
-        private readonly database: DataBaseService,
         @Inject(FileConstants.S3) private readonly s3: S3Client,
         @Inject(FileConstants.S3_CONFIG) private readonly config: SmsFileGarageConfig
     ) {}
@@ -83,25 +69,20 @@ export class SmsFileUtilsService {
         return userKeyId
     }
 
-    /** 生成唯一的 16 位号码文件业务编号。对象键继续单独生成。 */
-    public async generateSmsNumberFileId(): Promise<string> {
-        for (let attempt = 0; attempt < 5; attempt += 1) {
-            const fileId = Array.from({ length: FileConstants.SMS_NUMBER_FILE_ID_LENGTH }, () => {
-                return SMS_NUMBER_FILE_ID_CHARACTERS[randomInt(SMS_NUMBER_FILE_ID_CHARACTERS.length)]
-            }).join('')
-            const exists = await this.database.builder(this.repository, qb => qb.where('t.fileId = :fileId', { fileId }).getExists())
-            if (!exists) {
-                return fileId
-            }
+    /** 取对象键末尾的 UUID 作为号码文件 ID。 */
+    public resolveSmsNumberFileId(fileKey: string): string {
+        const fileId = fileKey.split('/').pop() ?? ''
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(fileId)) {
+            throw new BadRequestException('号码文件ID无效')
         }
-        throw new ConflictException('号码文件ID生成失败，请重试')
+        return fileId
     }
 
     /** 生成客户隔离的对象键。文件名不进入键，避免超长和特殊字符。 */
     public buildObjectKey(userKeyId: number): string {
         const date = new Date()
         const day = `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}`
-        return `${FileConstants.SMS_NUMBER_FILE_KEY_PREFIX}/${userKeyId}/${day}/${crypto.randomUUID()}`
+        return `${FileConstants.SMS_NUMBER_FILE_KEY_PREFIX}/${userKeyId}/${day}/${randomUUID()}`
     }
 
     /** 把号码文件写入 Garage。超过上限时拒绝，不改走预签名。 */
@@ -110,7 +91,7 @@ export class SmsFileUtilsService {
             throw new BadRequestException('上传文件不能为空')
         }
         if (file.size > FileConstants.SMS_NUMBER_FILE_MAX_UPLOAD_BYTES) {
-            throw new PayloadTooLargeException('号码文件不能超过20MB')
+            throw new PayloadTooLargeException('号码文件不能超过100MB')
         }
         const contentType = file.mimetype || 'text/plain'
         try {

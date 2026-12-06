@@ -70,18 +70,13 @@ test('号码文件名去掉路径并拒绝空名', () => {
     assert.throws(() => utils.normalizeSmsNumberFileName('..'), Error)
 })
 
-test('号码文件业务编号固定16位且不重复', async () => {
+test('号码文件ID取对象键末尾的 UUID', () => {
     const utils = createUtils()
-    const seen = new Set()
-    utils.database = {
-        builder: async (_repository, callback) => callback({ where: () => ({ getExists: async () => false }) })
-    }
-    for (let index = 0; index < 20; index += 1) {
-        const fileId = await utils.generateSmsNumberFileId()
-        assert.match(fileId, /^[A-Za-z0-9]{16}$/)
-        assert.equal(seen.has(fileId), false)
-        seen.add(fileId)
-    }
+    const fileKey = utils.buildObjectKey(10241014)
+    const fileId = utils.resolveSmsNumberFileId(fileKey)
+    assert.match(fileId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
+    assert.equal(fileKey.endsWith(`/${fileId}`), true)
+    assert.throws(() => utils.resolveSmsNumberFileId('sms/sheet/10241014/20261206/not-a-uuid'), Error)
 })
 
 test('号码文件名还原 multipart 的 latin1 中文名', () => {
