@@ -18,7 +18,7 @@ test('号码文件从网关身份解析当前客户主键', () => {
 test('号码文件按第一列统计有效、无效和重复号码', async () => {
     const utils = createUtils()
     const parsed = await utils.parseSmsNumberFile(
-        await utils.buildSmsNumberFileTemplate(['号码', '13800138000', '+8613800138001', 'bad', '13800138000', ''])
+        await utils.buildSmsNumberFileTemplateFromRows(['号码', '13800138000', '+8613800138001', 'bad', '13800138000', ''])
     )
     assert.equal(parsed.status, TbSmsNumberFileStatus.VALIDATED)
     assert.equal(parsed.totalCount, 4)
@@ -29,18 +29,27 @@ test('号码文件按第一列统计有效、无效和重复号码', async () =>
 
 test('号码文件超过行数上限时记为格式错误', async () => {
     const utils = createUtils()
-    const parsed = await utils.parseSmsNumberFile(await utils.buildSmsNumberFileTemplate(['号码', '13800138000', '13800138001']), 1)
+    const parsed = await utils.parseSmsNumberFile(await utils.buildSmsNumberFileTemplateFromRows(['号码', '13800138000', '13800138001']), 1)
     assert.equal(parsed.status, TbSmsNumberFileStatus.FORMAT_ERROR)
     assert.equal(parsed.errorMessage, '超过 50 万行')
     assert.equal(parsed.totalCount, 0)
 })
 
-test('号码文件模板由服务端生成且示例号码都合法', async () => {
+test('号码文件模板按指定行数生成且号码都合法', async () => {
     const utils = createUtils()
-    const parsed = await utils.parseSmsNumberFile(await utils.buildSmsNumberFileTemplate())
+    const parsed = await utils.parseSmsNumberFile(await utils.buildSmsNumberFileTemplate(3))
     assert.equal(parsed.status, TbSmsNumberFileStatus.VALIDATED)
     assert.equal(parsed.invalidCount, 0)
-    assert.ok(parsed.validCount > 0)
+    assert.equal(parsed.validCount, 3)
+    assert.equal(parsed.totalCount, 3)
+})
+
+test('号码文件模板按国家方向生成且号码都以该区号开头', async () => {
+    const utils = createUtils()
+    const numbers = Array.from({ length: 5 }, () => utils.createFakeSmsNumber(utils.resolveSmsNumberDirections('86')[0]))
+    assert.ok(numbers.every(number => number.startsWith('86')))
+    assert.ok(numbers.every(number => /^\d{8,15}$/.test(number)))
+    assert.throws(() => utils.resolveSmsNumberDirections('000'), Error)
 })
 
 test('不是 xlsx 的号码文件记为不可读', async () => {

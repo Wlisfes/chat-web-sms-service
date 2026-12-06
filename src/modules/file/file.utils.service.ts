@@ -1,4 +1,5 @@
 import { DeleteObjectCommand, PutObjectCommand, S3Client, S3ServiceException } from '@aws-sdk/client-s3'
+import { allLocales, Faker } from '@faker-js/faker'
 import { BadGatewayException, BadRequestException, ForbiddenException, Inject, Injectable, PayloadTooLargeException } from '@nestjs/common'
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { type SmsFileGarageConfig } from '@/modules/file/file.options'
@@ -33,6 +34,15 @@ export interface SmsNumberFileParseResult {
 /** 有效号码：可带前导 +，主体 8 到 15 位数字。 */
 const SMS_NUMBER_PATTERN = /^\+?\d{8,15}$/
 
+/** 一个可生成合法号码的国家方向。code 是国际区号，format 是 faker 的国际号码模板。 */
+interface SmsNumberDirection {
+    code: string
+    format: string
+}
+
+/** 只用于随机挑选国家方向，号码本身按模板数字位生成。 */
+const SMS_NUMBER_FAKER = new Faker({ locale: [allLocales.en] })
+
 /** 日期分段补零，保证对象键按天可排序。 */
 function pad(value: number): string {
     return String(value).padStart(2, '0')
@@ -40,6 +50,9 @@ function pad(value: number): string {
 
 @Injectable()
 export class SmsFileUtilsService {
+    /** 国家方向只整理一次，后续下载直接复用。 */
+    private smsNumberDirections?: SmsNumberDirection[]
+
     constructor(
         @Inject(FileConstants.S3) private readonly s3: S3Client,
         @Inject(FileConstants.S3_CONFIG) private readonly config: SmsFileGarageConfig
@@ -129,11 +142,81 @@ export class SmsFileUtilsService {
         }
     }
 
-    /** 生成号码文件模板。第一列是号码，示例供填写后直接上传。 */
-    public async buildSmsNumberFileTemplate(rows: Array<Schema.Omix> = []): Promise<Buffer> {
+    /** 生成号码文件模板。第一列是号码，count 指定行数，code 指定国家方向。不传 code 时每行随机一个国家。 */
+    public async buildSmsNumberFileTemplate(count = 0, code?: string): Promise<Buffer> {
+        const directions = this.resolveSmsNumberDirections(code)
+        const rows = Array.from({ length: count }, () => ({
+            number: this.createFakeSmsNumber(SMS_NUMBER_FAKER.helpers.arrayElement(directions))
+        }))
+        return this.writeSmsNumberRows(rows)
+    }
+
+    /** 按给定第一列内容生成工作簿，供解析测试构造非法号码。第一行是表头，不计入号码。 */
+    public async buildSmsNumberFileTemplateFromRows(values: string[]): Promise<Buffer> {
+        const [header = '号码', ...numbers] = values
+        return Schema.writeExcelSheet(
+            numbers.map(number => ({ number })),
+            {
+                columns: [{ header, key: 'number', width: 20 }]
+            }
+        )
+    }
+
+    /** 把号码行写成第一列表头为号码的 xlsx。 */
+    private async writeSmsNumberRows(rows: Array<{ number: string }>): Promise<Buffer> {
         return Schema.writeExcelSheet(rows, {
             columns: [{ header: '号码', key: 'number', width: 20 }]
         })
+    }
+
+    /** 按国家方向取号码模板。未知方向直接拒绝，避免生成无法校验的号码。 */
+    public resolveSmsNumberDirections(code?: string): SmsNumberDirection[] {
+        const directions = this.listSmsNumberDirections()
+        if (!code) {
+            return directions
+        }
+        const matched = directions.filter(direction => direction.code === code)
+        if (matched.length === 0) {
+            throw new BadRequestException('不支持的国家方向')
+        }
+        return matched
+    }
+
+    /** 从 faker 国际号码模板提取国家方向。区号取 + 后、第一个占位符前的数字，并限制在 1 到 4 位。 */
+    private listSmsNumberDirections(): SmsNumberDirection[] {
+        if (this.smsNumberDirections) {
+            return this.smsNumberDirections
+        }
+        const directions: SmsNumberDirection[] = []
+        const seen = new Set<string>()
+        Object.values(allLocales).forEach(locale => {
+            const formats = locale.phone_number?.format?.international ?? []
+            formats.forEach(format => {
+                if (!format.startsWith('+')) {
+                    return
+                }
+                const code = format
+                    .slice(1)
+                    .split('#')[0]
+                    .replace(/[^0-9]/g, '')
+                if (!/^[1-9]\d{0,3}$/.test(code) || seen.has(`${code}:${format}`)) {
+                    return
+                }
+                const sample = format.replace(/[^0-9#]/g, '').replace(/#/g, '0')
+                if (sample.length < 8 || sample.length > 15) {
+                    return
+                }
+                seen.add(`${code}:${format}`)
+                directions.push({ code, format })
+            })
+        })
+        this.smsNumberDirections = directions
+        return directions
+    }
+
+    /** 按号码模板生成一个可通过号码文件校验的国际号码，不带前导 +。 */
+    public createFakeSmsNumber(direction: SmsNumberDirection): string {
+        return direction.format.replace(/[^0-9#]/g, '').replace(/#/g, () => SMS_NUMBER_FAKER.string.numeric(1))
     }
 
     /** 只保留文件名本身，去掉路径和首尾空白。 */

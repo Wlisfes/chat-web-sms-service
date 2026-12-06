@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Get, Post, Res, UploadedFile, UseInterceptors } from '@nestjs/common'
+import { BadRequestException, Body, Get, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common'
 import { FileInterceptor } from '@nestjs/platform-express'
 import { ApiConsumes } from '@nestjs/swagger'
 import { ApiServiceDecorator, ApifoxController } from '@wlisfes/chat-web-base-schema/decorator'
@@ -15,6 +15,7 @@ export class SmsFileController {
 
     @ApiServiceDecorator(Get('mine/template'), {
         operation: { summary: '下载号码文件模板' },
+        request: { source: 'query', type: SmsFileDto.DownloadMineSmsFileTemplateDto },
         response: {
             type: String,
             contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -23,8 +24,11 @@ export class SmsFileController {
         },
         produces: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
     })
-    public async httpBaseSmsDownloadMineFileTemplate(@Res() response: Response): Promise<void> {
-        const buffer = await this.smsFileService.httpBaseSmsDownloadMineFileTemplate()
+    public async httpBaseSmsDownloadMineFileTemplate(
+        @Query() query: SmsFileDto.DownloadMineSmsFileTemplateDto,
+        @Res() response: Response
+    ): Promise<void> {
+        const buffer = await this.smsFileService.httpBaseSmsDownloadMineFileTemplate(query)
         response.set({
             'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(SMS_NUMBER_FILE_TEMPLATE_NAME)}`

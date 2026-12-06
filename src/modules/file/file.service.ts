@@ -21,9 +21,9 @@ export class SmsFileService {
         }
     }
 
-    /** 生成号码文件模板。内容由服务端用 exceljs 写成 xlsx，不读本地文件。 */
-    public async httpBaseSmsDownloadMineFileTemplate(): Promise<Buffer> {
-        return this.smsFileUtilsService.buildSmsNumberFileTemplate()
+    /** 生成号码文件模板。按入参行数用 faker 写号码，不传时按 0 生成空模板。传入国家方向时只生成该方向号码。内容由服务端用 exceljs 写成 xlsx，不读本地文件。 */
+    public async httpBaseSmsDownloadMineFileTemplate(query: SmsFileDto.DownloadMineSmsFileTemplateDto): Promise<Buffer> {
+        return this.smsFileUtilsService.buildSmsNumberFileTemplate(query.count ?? 0, query.code)
     }
 
     /** 当前登录客户分页查询自己的号码文件。文件内容不返回，只返回对象键和校验统计。 */
