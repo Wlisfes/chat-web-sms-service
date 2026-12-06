@@ -1,5 +1,13 @@
 # SMS 部署变更记录
 
+## 2026-12-06：号码文件存储桶改为 web
+
+- 影响机器：`chat-home-server`。
+- 变更内容：号码文件上传使用的默认存储桶由 `chat` 改为 Garage 实际全局别名 `web`。Nacos `garage.bucket` 仍优先于代码默认值。
+- 机器侧操作：Nacos `chat-web-sms-service.yaml` 与 `chat-web-sms-service-development.yaml` 的 `garage.bucket` 已改为 `web`。无需修改 `.env`。
+- 验证命令：登录后 `POST /api/sms/file/mine/upload` 上传号码模板，不再返回「Garage 对象不存在」。
+- 回滚方法：把上述 Nacos 的 `garage.bucket` 改回原值并重启 SMS。已写入 `web` 的对象保留。
+
 ## 2026-12-05：短信报价状态刷新与报价缓存
 
 - 影响机器：`chat-home-server`。
