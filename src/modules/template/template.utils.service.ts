@@ -1,7 +1,8 @@
 import { randomInt } from 'node:crypto'
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
+import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
 import { InjectRepository, DataBaseService, EntityManager, QueryRunner, Repository } from '@wlisfes/chat-web-base-schema/database'
 import { isNotEmpty } from '@wlisfes/chat-web-base-schema/utils'
+import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import * as constants from '@/modules/template/template.constants'
 import * as Schema from '@wlisfes/chat-web-base-schema'
 
@@ -25,6 +26,29 @@ export class SmsTemplateUtilsService {
     /** 释放短信模板创建锁。 */
     public async releaseCreateLock(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.query('SELECT RELEASE_LOCK(?) AS released', [constants.SMS_TEMPLATE_CREATE_LOCK])
+    }
+
+    /** 网关把 C 端客户主键放在 uid。 */
+    public resolveCustomerKeyId(principal: AuthPrincipal): number {
+        const userKeyId = Number(principal.uid)
+        if (!Number.isInteger(userKeyId) || userKeyId < 1) {
+            throw new ForbiddenException('当前登录客户无效')
+        }
+        return userKeyId
+    }
+
+    /** 确认短信应用属于当前客户。 */
+    public assertCustomerApp(app: Schema.TbSmsApp, userKeyId: number): void {
+        if (app.userKeyId !== userKeyId) {
+            throw new ForbiddenException('无权使用该短信应用')
+        }
+    }
+
+    /** 确认短信模板属于当前客户。 */
+    public assertCustomerTemplate(template: Schema.TbSmsTemplate, userKeyId: number): void {
+        if (template.userKeyId !== userKeyId) {
+            throw new ForbiddenException('无权操作该短信模板')
+        }
     }
 
     /** 查询必需的短信模板；传入事务管理器时加写锁。 */

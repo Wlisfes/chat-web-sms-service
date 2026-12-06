@@ -1,7 +1,15 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomInt } from 'node:crypto'
-import { BadRequestException, ConflictException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common'
+import {
+    BadRequestException,
+    ConflictException,
+    ForbiddenException,
+    Injectable,
+    InternalServerErrorException,
+    NotFoundException
+} from '@nestjs/common'
 import { InjectRepository, DataBaseService, EntityManager, QueryRunner, Repository } from '@wlisfes/chat-web-base-schema/database'
 import { SKYLINE_SYSTEM_UID } from '@wlisfes/chat-web-base-schema/feign'
+import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { isNotEmpty } from '@wlisfes/chat-web-base-schema/utils'
 import { ConfigService } from '@nestjs/config'
 import * as constants from '@/modules/app/app.constants'
@@ -16,6 +24,24 @@ export class SmsAppUtilsService {
         private readonly database: DataBaseService,
         private readonly configService: ConfigService
     ) {}
+
+    /** 网关把 C 端客户主键放在 uid。 */
+    public resolveCustomerKeyId(principal: AuthPrincipal): number {
+        const userKeyId = Number(principal.uid)
+        if (!Number.isInteger(userKeyId) || userKeyId < 1) {
+            throw new ForbiddenException('当前登录客户无效')
+        }
+        return userKeyId
+    }
+
+    /** 确认短信应用属于当前客户。 */
+    public async assertCustomerApp(principal: AuthPrincipal, keyId: number): Promise<void> {
+        const userKeyId = this.resolveCustomerKeyId(principal)
+        const app = await this.findRequired(keyId)
+        if (app.userKeyId !== userKeyId) {
+            throw new ForbiddenException('无权操作该短信应用')
+        }
+    }
 
     /**获取短信应用创建锁。*/
     public async acquireCreateLock(queryRunner: QueryRunner): Promise<boolean> {

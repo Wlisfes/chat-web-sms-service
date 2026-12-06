@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common'
+import { ConflictException, Injectable } from '@nestjs/common'
 import { InjectRepository, DataBaseService, Repository } from '@wlisfes/chat-web-base-schema/database'
 import { PageResult, isNotEmpty } from '@wlisfes/chat-web-base-schema/utils'
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
@@ -30,9 +30,9 @@ export class SmsTemplateService {
         principal: AuthPrincipal,
         body: SmsTemplateDto.CreateMineSmsTemplateDto
     ): Promise<SmsTemplateDto.SmsTemplateResponseDto> {
-        const userKeyId = this.resolveCustomerKeyId(principal)
+        const userKeyId = this.smsTemplateUtilsService.resolveCustomerKeyId(principal)
         const app = await this.smsAppUtilsService.findRequired(body.appKeyId)
-        this.assertCustomerApp(app, userKeyId)
+        this.smsTemplateUtilsService.assertCustomerApp(app, userKeyId)
         const queryRunner = await this.database.transaction()
         let lockAcquired = false
         try {
@@ -77,10 +77,10 @@ export class SmsTemplateService {
         principal: AuthPrincipal,
         body: SmsTemplateDto.UpdateMineSmsTemplateDto
     ): Promise<SmsTemplateDto.SmsTemplateResponseDto> {
-        const userKeyId = this.resolveCustomerKeyId(principal)
+        const userKeyId = this.smsTemplateUtilsService.resolveCustomerKeyId(principal)
         return this.repository.manager.transaction(async manager => {
             const template = await this.smsTemplateUtilsService.findRequired(body.keyId, manager)
-            this.assertCustomerTemplate(template, userKeyId)
+            this.smsTemplateUtilsService.assertCustomerTemplate(template, userKeyId)
             if (template.audit === Schema.TbSmsTemplateAudit.PASSED) {
                 throw new ConflictException('已通过审核的短信模板不能修改')
             }
@@ -104,9 +104,9 @@ export class SmsTemplateService {
         principal: AuthPrincipal,
         body: SmsTemplateDto.ResolverMineSmsTemplateDto
     ): Promise<SmsTemplateDto.SmsTemplateResponseDto> {
-        const userKeyId = this.resolveCustomerKeyId(principal)
+        const userKeyId = this.smsTemplateUtilsService.resolveCustomerKeyId(principal)
         const template = await this.smsTemplateUtilsService.findRequired(body.keyId)
-        this.assertCustomerTemplate(template, userKeyId)
+        this.smsTemplateUtilsService.assertCustomerTemplate(template, userKeyId)
         return template
     }
 
@@ -115,7 +115,7 @@ export class SmsTemplateService {
         principal: AuthPrincipal,
         body: SmsTemplateDto.ListMineSmsTemplateDto
     ): Promise<PageResult<SmsTemplateDto.SmsTemplateResponseDto>> {
-        const userKeyId = this.resolveCustomerKeyId(principal)
+        const userKeyId = this.smsTemplateUtilsService.resolveCustomerKeyId(principal)
         return this.database.builder(this.repository, async qb => {
             qb.andWhere('t.userKeyId = :userKeyId', { userKeyId })
             if (isNotEmpty(body.appKeyId)) {
@@ -134,10 +134,11 @@ export class SmsTemplateService {
                 qb.andWhere('t.audit = :audit', { audit: body.audit })
             }
             qb.orderBy('t.createTime', 'DESC')
-                .skip((body.page - 1) * body.size)
-                .take(body.size)
-            const [list, total] = await qb.getManyAndCount()
-            return { page: body.page, size: body.size, total, list }
+            qb.skip((body.page - 1) * body.size)
+            qb.take(body.size)
+            return await qb.getManyAndCount().then(async ([list, total]) => {
+                return { page: body.page, size: body.size, total, list }
+            })
         })
     }
 
@@ -146,7 +147,7 @@ export class SmsTemplateService {
         principal: AuthPrincipal,
         body: SmsTemplateDto.SelectMineSmsTemplateDto
     ): Promise<SmsTemplateDto.SmsTemplateResponseDto[]> {
-        const userKeyId = this.resolveCustomerKeyId(principal)
+        const userKeyId = this.smsTemplateUtilsService.resolveCustomerKeyId(principal)
         return this.database.builder(this.repository, async qb => {
             qb.andWhere('t.userKeyId = :userKeyId AND t.audit = :audit', { userKeyId, audit: Schema.TbSmsTemplateAudit.PASSED })
             if (isNotEmpty(body.appKeyId)) {
@@ -161,10 +162,10 @@ export class SmsTemplateService {
         principal: AuthPrincipal,
         body: SmsTemplateDto.DeleteMineSmsTemplateDto
     ): Promise<AffectedResponseDataDto> {
-        const userKeyId = this.resolveCustomerKeyId(principal)
+        const userKeyId = this.smsTemplateUtilsService.resolveCustomerKeyId(principal)
         return this.repository.manager.transaction(async manager => {
             const template = await this.smsTemplateUtilsService.findRequired(body.keyId, manager)
-            this.assertCustomerTemplate(template, userKeyId)
+            this.smsTemplateUtilsService.assertCustomerTemplate(template, userKeyId)
             if (template.audit === Schema.TbSmsTemplateAudit.PASSED) {
                 throw new ConflictException('已通过审核的短信模板不能删除')
             }
@@ -174,26 +175,5 @@ export class SmsTemplateService {
             const result = await manager.delete(Schema.TbSmsTemplate, { keyId: template.keyId })
             return { affected: result.affected ?? 0 }
         })
-    }
-
-    /** 网关把 C 端客户主键放在 uid。 */
-    private resolveCustomerKeyId(principal: AuthPrincipal): number {
-        const userKeyId = Number(principal.uid)
-        if (!Number.isInteger(userKeyId) || userKeyId < 1) {
-            throw new ForbiddenException('当前登录客户无效')
-        }
-        return userKeyId
-    }
-
-    private assertCustomerApp(app: Schema.TbSmsApp, userKeyId: number): void {
-        if (app.userKeyId !== userKeyId) {
-            throw new ForbiddenException('无权使用该短信应用')
-        }
-    }
-
-    private assertCustomerTemplate(template: Schema.TbSmsTemplate, userKeyId: number): void {
-        if (template.userKeyId !== userKeyId) {
-            throw new ForbiddenException('无权操作该短信模板')
-        }
     }
 }
