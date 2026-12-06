@@ -130,11 +130,10 @@ export class SmsFileUtilsService {
     }
 
     /** 生成号码文件模板。第一列是号码，示例供填写后直接上传。 */
-    public async buildSmsNumberFileTemplate(rows = ['号码', '8613800138000', '8613800138001', '8613800138002']): Promise<Buffer> {
-        return Schema.writeExcelSheet(
-            rows.slice(1).map(number => ({ number })),
-            { columns: [{ header: rows[0], key: 'number', width: 20 }] }
-        )
+    public async buildSmsNumberFileTemplate(rows: Array<Schema.Omix> = []): Promise<Buffer> {
+        return Schema.writeExcelSheet(rows, {
+            columns: [{ header: '号码', key: 'number', width: 20 }]
+        })
     }
 
     /** 只保留文件名本身，去掉路径和首尾空白。 */
