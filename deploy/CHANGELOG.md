@@ -54,3 +54,10 @@
 - 容器名 `chat-web-sms-service`，Compose 服务名 `sms-service`，监听端口 `5060`。
 - 健康检查使用 `GET /health/live`。同机部署默认不设置 `NACOS_REGISTER_IP`，注册容器网卡 IP。
 - 当前没有短信库和共享 Schema，部署脚本不执行数据库迁移，也不回写 Nacos。
+
+### 本机部署网络边界
+
+- GitHub 托管任务负责源码检出、验证、镜像构建和部署文件编码，构建状态保留在 GitHub Actions。
+- `chat-home-server` 自托管部署任务禁止使用 `actions/checkout`，也不得从 `codeload.github.com` 下载源码或 Action。
+- 本机部署任务只接收 GitHub 构建任务输出的镜像引用和部署文件内容，然后从 GHCR 拉取镜像并执行本机 Docker 部署。
+- 本机任务权限固定为 `contents: none`、`packages: read`，避免 Actions 为读取仓库隐式准备源码。
