@@ -52,7 +52,7 @@ export class SmsAppService {
                 userKeyId: user.keyId,
                 appId: await this.smsAppUtilsService.generateAppId(manager),
                 secret: this.smsAppUtilsService.encryptSecret(this.smsAppUtilsService.generateSecret()),
-                appName: this.smsAppUtilsService.generateAppName(apps),
+                appName: isNotEmpty(body.appName?.trim()) ? body.appName.trim() : this.smsAppUtilsService.generateAppName(apps),
                 appAlias: await this.smsAppUtilsService.generateAppAlias(manager, principal.number, body.type),
                 status: Schema.TbSmsAppStatus.INACTIVE,
                 type: body.type,
@@ -87,6 +87,7 @@ export class SmsAppService {
             manager.merge(Schema.TbSmsApp, app, {
                 status: body.status,
                 type: body.type,
+                appName: isNotEmpty(body.appName?.trim()) ? body.appName.trim() : app.appName,
                 pushUrl: body.pushUrl,
                 remark: body.remark,
                 modifyBy: principal.uid
@@ -132,13 +133,20 @@ export class SmsAppService {
         return this.httpBaseSmsCreateApp(principal, { ...body, userKeyId: this.smsAppUtilsService.resolveCustomerKeyId(principal) })
     }
 
-    /** 当前登录客户更新自己的短信应用。 */
+    /** 当前登录客户更新自己的短信应用。只改应用名称和推送地址，类型、状态、备注保持原值。 */
     public async httpBaseSmsUpdateMineApp(
         principal: AuthPrincipal,
         body: SmsAppDto.UpdateMineSmsAppDto
     ): Promise<SmsAppDto.SmsAppResponseDto> {
-        await this.smsAppUtilsService.assertCustomerApp(principal, body.keyId)
-        return this.httpBaseSmsUpdateApp(principal, body)
+        const app = await this.smsAppUtilsService.assertCustomerApp(principal, body.keyId)
+        return this.httpBaseSmsUpdateApp(principal, {
+            keyId: body.keyId,
+            status: app.status,
+            type: app.type,
+            appName: body.appName,
+            pushUrl: body.pushUrl,
+            remark: app.remark
+        })
     }
 
     /** 当前登录客户分页查询自己的短信应用。 */

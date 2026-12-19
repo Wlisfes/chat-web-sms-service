@@ -35,12 +35,13 @@ export class SmsAppUtilsService {
     }
 
     /** 确认短信应用属于当前客户。 */
-    public async assertCustomerApp(principal: AuthPrincipal, keyId: number): Promise<void> {
+    public async assertCustomerApp(principal: AuthPrincipal, keyId: number): Promise<Schema.TbSmsApp> {
         const userKeyId = this.resolveCustomerKeyId(principal)
         const app = await this.findRequired(keyId)
         if (app.userKeyId !== userKeyId) {
             throw new ForbiddenException('无权操作该短信应用')
         }
+        return app
     }
 
     /**获取短信应用创建锁。*/

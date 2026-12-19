@@ -14,13 +14,13 @@ export class SmsAppEnumsResponseDto extends EnumsResponseDto({
 /** 新增客户短信应用入参：POST /app/create。 */
 export class CreateSmsAppDto extends IntersectionType(
     PickType(Schema.TbSmsAppDto, ['userKeyId', 'type'] as const),
-    PartialType(PickType(Schema.TbSmsAppDto, ['pushUrl', 'remark'] as const))
+    PartialType(PickType(Schema.TbSmsAppDto, ['appName', 'pushUrl', 'remark'] as const))
 ) {}
 
 /** 更新客户短信应用入参：POST /app/update。 */
 export class UpdateSmsAppDto extends IntersectionType(
     PickType(Schema.TbSmsAppDto, ['status', 'type'] as const),
-    PartialType(PickType(Schema.TbSmsAppDto, ['pushUrl', 'remark'] as const))
+    PartialType(PickType(Schema.TbSmsAppDto, ['appName', 'pushUrl', 'remark'] as const))
 ) {
     @ApiProperty({ description: '短信应用主键', example: 1 })
     @Type(() => Number)
@@ -51,14 +51,23 @@ export class SelectSmsAppDto {
     type?: Schema.TbSmsAppType
 }
 
-/** 当前登录客户新增短信应用入参：POST /app/mine/create。客户主键从网关身份解析，不接收 userKeyId。 */
+/** 当前登录客户新增短信应用入参：POST /app/mine/create。客户主键从网关身份解析，不接收 userKeyId。应用名称由客户填写。 */
 export class CreateMineSmsAppDto extends IntersectionType(
-    PickType(Schema.TbSmsAppDto, ['type'] as const),
-    PartialType(PickType(Schema.TbSmsAppDto, ['pushUrl', 'remark'] as const))
+    PickType(Schema.TbSmsAppDto, ['type', 'appName'] as const),
+    PartialType(PickType(Schema.TbSmsAppDto, ['pushUrl'] as const))
 ) {}
 
-/** 当前登录客户更新短信应用入参：POST /app/mine/update。 */
-export class UpdateMineSmsAppDto extends UpdateSmsAppDto {}
+/** 当前登录客户更新短信应用入参：POST /app/mine/update。只改应用名称和推送地址，类型与状态沿用原值。 */
+export class UpdateMineSmsAppDto extends IntersectionType(
+    PickType(Schema.TbSmsAppDto, ['appName'] as const),
+    PartialType(PickType(Schema.TbSmsAppDto, ['pushUrl'] as const))
+) {
+    @ApiProperty({ description: '短信应用主键', example: 1 })
+    @Type(() => Number)
+    @IsInt({ message: '短信应用主键必须是整数' })
+    @Min(1, { message: '短信应用主键必须大于0' })
+    keyId: number
+}
 
 /** 当前登录客户分页查询短信应用入参：POST /app/mine/column；vague 模糊匹配应用名称或应用ID。 */
 export class ListMineSmsAppDto extends IntersectionType(
