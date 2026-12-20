@@ -5,11 +5,14 @@ const { AppService } = require('../dist/app.service')
 
 function createApp() {
     const messages = []
-    const appService = new AppService({
-        log(message) {
-            messages.push(message)
-        }
-    })
+    const appService = new AppService(
+        {
+            log(message) {
+                messages.push(message)
+            }
+        },
+        { getReadiness: async () => ({ status: 'UP' }) }
+    )
     return { controller: new AppController(appService), messages }
 }
 

@@ -13,7 +13,7 @@ SMS 是按 `chat-web-skyline-service` 工程基准开发的 NestJS 服务，只�
 - 容器：`chat-web-sms-service`
 - 容器端口：`5060`；发布地址由 `HOST_BIND_IP` 控制，默认同机探活
 - 外部网络：`chat-web-infrastructure`
-- 健康接口：`GET /health/live`
+- 健康接口：`GET /health/live`、`GET /health`、`GET /health/ready`（后两者检查业务表与 Redis，未就绪返回 503）
 - 公开入口：Gateway `/api/sms/**`；服务间入口：Gateway `/feign/sms/**`
 - 日志：`json-file`，单文件最大 `20m`，保留 `30` 个文件
 
@@ -37,4 +37,16 @@ docker exec chat-web-sms-service node -e "require('http').get('http://127.0.0.1:
 docker logs --tail 100 chat-web-sms-service
 ```
 
-也可通过 Gateway `/api/sms/health/live` 探活。
+也可通过 Gateway `/api/sms/health/live`、`/api/sms/health`、`/api/sms/health/ready` 探活（网关对 `/api/<service>/health` 免 Bearer）。
+
+## 接口 404 排查
+
+Gateway 只代理 `/api/<service>/**` 与 `/feign/<service>/**`。直接打 `http://127.0.0.1:5000/dispatch/submit/simulate/batch` 这类裸路径会返回 `Cannot POST ...`（业务码 404），正确路径是 `/api/sms/dispatch/submit/simulate/batch`。网关统一用 HTTP 200 + `body.code` 表达业务码，排查时看 `body.code` 而不是 HTTP 状态码；`401`（缺 Bearer 或缺 `x-gateway-principal`）、`400`（参数校验）都不是 404。
+
+部署后执行仓库根目录的巡检脚本，覆盖全部 `/api/<service>/health` 与本次新增的业务接口，出现 404 会以非零状态退出：
+
+```bash
+node tools/check-no404.cjs http://127.0.0.1:5000
+```
+
+脚本用 `node:http` 而非 `fetch`，因为 undici 把 `5060`（SIP）列为 bad port，直连 `5060` 会误报 `fetch failed`。

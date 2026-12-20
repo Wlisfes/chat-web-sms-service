@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
-import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, MaxLength, Min } from 'class-validator'
+import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator'
 
 const SMS_MESSAGE_TYPES = ['MRKT', 'NTFY', 'SOTP'] as const
 
@@ -82,6 +82,29 @@ export class SubmitCommitDto {
     @IsString({ message: '短信模板ID必须是字符串' })
     @MaxLength(64, { message: '短信模板ID长度不能超过64位' })
     templateId?: string
+}
+
+/** 批量提交模拟短信入参：一次生成并投递多条，用于百万级模拟压测。 */
+export class SubmitSimulateBatchDto {
+    @ApiProperty({ description: '本次生成的模拟短信条数', example: 100, minimum: 1, maximum: 10000 })
+    @Type(() => Number)
+    @IsInt({ message: '条数必须是整数' })
+    @Min(1, { message: '条数必须大于0' })
+    @Max(10000, { message: '单次最多提交10000条' })
+    count: number
+
+    @ApiProperty({ description: '固定短信类型；不传时逐条随机', enum: SMS_MESSAGE_TYPES, required: false, example: 'SOTP' })
+    @IsOptional()
+    @IsIn(SMS_MESSAGE_TYPES, { message: '短信类型格式错误' })
+    type?: (typeof SMS_MESSAGE_TYPES)[number]
+
+    @ApiProperty({ description: '单批并发投递条数，用于限流背压', example: 200, minimum: 1, maximum: 1000, required: false })
+    @IsOptional()
+    @Type(() => Number)
+    @IsInt({ message: '批量大小必须是整数' })
+    @Min(1, { message: '批量大小必须大于0' })
+    @Max(1000, { message: '批量大小不能超过1000' })
+    batchSize?: number
 }
 
 /** 提交短信响应：真实提交和模拟提交共用。 */

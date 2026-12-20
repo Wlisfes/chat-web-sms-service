@@ -52,6 +52,16 @@ yarn dev
 
 这些依赖用于保证 Base Schema 的导出入口可以正常解析。TypeORM 保持 `synchronize: false`，启动时不会改表；表结构由部署前的 Schema 增量 SQL 管理。`@wlisfes` 私有包通过仓库 `.npmrc` 指向 GitHub Packages，`yarn run install` 和 `yarn run base:update` 会依次复用 `NODE_AUTH_TOKEN`、`gh auth token` 或用户级 `~/.npmrc` 中的 GitHub Packages Token。
 
+## 模拟批量提交
+
+`POST /dispatch/submit/simulate/batch`（经网关 `/api/sms/dispatch/submit/simulate/batch`，需要 Bearer）一次生成并投递多条模拟短信：
+
+```json
+{ "count": 1000, "type": "SOTP", "batchSize": 200 }
+```
+
+`count` 1–10000，`type` 可选（不传逐条随机），`batchSize` 1–1000 控制单批并发。与单条 `GET /dispatch/submit/simulate` 共用 faker 内容和 `chat.sms.submit` 队列，响应只返回前 100 个 `msgIds`。配合 `chat-web-observe-service` 的 `ledger.redis` 外置去重，可累积多批次到百万级而不受 Observe 重启影响。详见 Observe 服务 README。
+
 ## 验证
 
 ```bash

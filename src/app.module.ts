@@ -9,6 +9,7 @@ import { DispatchModule } from '@/modules/dispatch/dispatch.module'
 import { setupSmsRabbitmqTopology } from '@/modules/dispatch/dispatch.topology'
 import { SmsQuoteModule } from '@/modules/quote/quote.module'
 import { DatabaseModule } from '@/database/database.module'
+import { HealthModule } from '@/health/health.module'
 import { Logger, Module } from '@nestjs/common'
 import { ConfigModule } from '@nestjs/config'
 import { APP_GUARD } from '@nestjs/core'
@@ -26,6 +27,7 @@ import { SmsTemplateModule } from '@/modules/template/template.module'
         ConfigModule.forRoot({ isGlobal: true }),
         NacosModule.forRoot(forRootNacosRuntimeOptions(process.env)),
         DatabaseModule,
+        HealthModule,
         RedisModule.forRoot({ database: SMS_REDIS_DATABASE }),
         RabbitmqModule.forRoot({ vhost: SMS_RABBITMQ_VHOST, setup: setupSmsRabbitmqTopology }),
         GatewayPrincipalModule,

@@ -23,4 +23,13 @@ export class DispatchController {
     public async fetchBaseSubmitSimulate() {
         return await this.dispatchService.fetchBaseSubmitSimulate()
     }
+
+    @ApiServiceDecorator(Post('submit/simulate/batch'), {
+        operation: { summary: '批量提交模拟短信' },
+        request: { source: 'body', type: DispatchDto.SubmitSimulateBatchDto },
+        response: { type: DispatchDto.SubmitResponseDto, description: '本次批量提交结果' }
+    })
+    public async fetchBaseSubmitSimulateBatch(@Body() body: DispatchDto.SubmitSimulateBatchDto) {
+        return await this.dispatchService.fetchBaseSubmitSimulateBatch(body)
+    }
 }
