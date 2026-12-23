@@ -115,8 +115,9 @@ export class DispatchService {
 
     /** 写入提交队列。真实提交、单条模拟和批量模拟共用同一条链路。 */
     private async publishSubmit(payload: constants.MessageSubmitPayload) {
-        await this.publish(payload)
-        return fetchResolver({ message: 'success', payload })
+        return await this.publish(payload).then(async () => {
+            return await fetchResolver({ message: 'success', payload })
+        })
     }
 
     private async publish(payload: constants.MessageSubmitPayload, log = true): Promise<void> {
