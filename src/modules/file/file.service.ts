@@ -4,7 +4,7 @@ import { AffectedResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { DataBaseService, InjectRepository, Repository } from '@wlisfes/chat-web-base-schema/database'
 import { FeignClientStorageManager, resolveFeignServiceAuthorization } from '@wlisfes/chat-web-base-schema/feign'
-import { fetchVagueKeyword, isNotEmpty, PageResult } from '@wlisfes/chat-web-base-schema/utils'
+import { fetchVagueKeyword, isNotEmpty, moment, PageResult } from '@wlisfes/chat-web-base-schema/utils'
 import { SmsFileUtilsService, type SmsUploadedNumberFile } from '@/modules/file/file.utils.service'
 import * as FileConstants from '@/modules/file/file.constants'
 import * as SmsFileDto from '@/modules/file/dto/file.dto'
@@ -88,16 +88,19 @@ export class SmsFileService {
         body: SmsFileDto.ResolverMineSmsFileDto
     ): Promise<SmsFileDto.SmsFileResolverResponseDto> {
         const userKeyId = this.smsFileUtilsService.resolveCustomerKeyId(principal)
-        const file = await this.smsFileUtilsService.findRequired(body.keyId)
-        this.smsFileUtilsService.assertCustomerFile(file, userKeyId)
-        const presigned = await this.storageClient.httpBaseStoragePresignDownload(resolveFeignServiceAuthorization(this.configService), {
-            key: file.fileKey
+        const fileNode = await this.smsFileUtilsService.findRequired(body.keyId)
+        this.smsFileUtilsService.assertCustomerFile(fileNode, userKeyId)
+        const authorization = resolveFeignServiceAuthorization(this.configService)
+        return await this.storageClient.httpBaseStoragePresignDownload(authorization, { key: fileNode.fileKey }).then(data => {
+            return {
+                fileId: fileNode.fileId,
+                fileName: fileNode.fileName,
+                fileSize: fileNode.fileSize,
+                fileKey: fileNode.fileKey,
+                fileUrl: data.url,
+                expires: moment(data.expiresAt).format('YYYY-MM-DD HH:mm:ss')
+            }
         })
-        return {
-            ...file,
-            fileUrl: presigned.url,
-            fileUrlExpiresAt: presigned.expiresAt
-        }
     }
 
     /** 当前登录客户读取自己的号码文件内容，返回第一列前若干行用于预览。文件字节由存储层直取，不经 Base64 中转。 */
