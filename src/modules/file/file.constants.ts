@@ -9,3 +9,6 @@ export const SMS_NUMBER_FILE_MAX_LINES = 500000
 
 /** 号码文件模板下载名。${date} 在下载时替换为当前时间，精确到秒。 */
 export const SMS_NUMBER_FILE_TEMPLATE_NAME = '号码文件模板-${date}.xlsx'
+
+/** 号码文件内容预览最多返回的行数（含表头）。 */
+export const SMS_NUMBER_FILE_PREVIEW_ROWS = 500

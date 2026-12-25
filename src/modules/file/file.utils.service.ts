@@ -1,8 +1,9 @@
 import { allLocales, Faker } from '@faker-js/faker'
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common'
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
 import { type UploadedFileInfo } from '@wlisfes/chat-web-base-schema/decorator'
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
-import { moment } from '@wlisfes/chat-web-base-schema/utils'
+import { DataBaseService, EntityManager, InjectRepository, Repository } from '@wlisfes/chat-web-base-schema/database'
+import { isNotEmpty, moment } from '@wlisfes/chat-web-base-schema/utils'
 import * as Schema from '@wlisfes/chat-web-base-schema'
 import * as FileConstants from '@/modules/file/file.constants'
 
@@ -35,6 +36,11 @@ const SMS_NUMBER_FAKER = new Faker({ locale: [allLocales.en] })
 export class SmsFileUtilsService {
     /** 国家方向只整理一次，后续下载直接复用。 */
     private smsNumberDirections?: SmsNumberDirection[]
+
+    constructor(
+        @InjectRepository(Schema.TbSmsNumberFile) private readonly repository: Repository<Schema.TbSmsNumberFile>,
+        private readonly database: DataBaseService
+    ) {}
 
     /** 网关把 C 端客户主键放在 uid。 */
     public resolveCustomerKeyId(principal: AuthPrincipal): number {
@@ -169,14 +175,43 @@ export class SmsFileUtilsService {
         return decoded
     }
 
+    /** 查询必需的号码文件；传入事务管理器时加写锁。 */
+    public async findRequired(keyId: number, manager?: EntityManager): Promise<Schema.TbSmsNumberFile> {
+        const repository = (manager ?? this.repository.manager).getRepository(Schema.TbSmsNumberFile)
+        const file = await this.database.builder(repository, qb => {
+            qb.where('t.keyId = :keyId', { keyId })
+            if (isNotEmpty(manager)) {
+                qb.setLock('pessimistic_write')
+            }
+            return qb.getOne()
+        })
+        if (!file) {
+            throw new NotFoundException('号码文件不存在')
+        }
+        return file
+    }
+
+    /** 号码文件归属校验：只能操作当前登录客户自己的文件。 */
+    public assertCustomerFile(file: Schema.TbSmsNumberFile, userKeyId: number): void {
+        if (file.userKeyId !== userKeyId) {
+            throw new ForbiddenException('无权操作该号码文件')
+        }
+    }
+
     /** 读取工作簿第一列。打不开或没有工作表时返回 undefined。表头不计入号码。 */
-    private async readSmsNumberWorkbook(buffer: Buffer): Promise<string[] | undefined> {
+    public async readSmsNumberWorkbook(buffer: Buffer): Promise<string[] | undefined> {
+        const rows = await this.readSmsNumberWorkbookAll(buffer)
+        if (rows === undefined) {
+            return undefined
+        }
+        return rows.length === 0 ? [] : rows.slice(1).map(row => row.COLUMN_1 ?? '')
+    }
+
+    /** 读取工作簿第一列全部行（含表头）。打不开或没有工作表时返回 undefined。 */
+    public async readSmsNumberWorkbookAll(buffer: Buffer): Promise<Schema.ExcelParseResult['list'] | undefined> {
         try {
             const parsed = await Schema.parseExcelSheet(buffer)
-            if (parsed.total === 0) {
-                return []
-            }
-            return parsed.list.slice(1).map(row => row.COLUMN_1 ?? '')
+            return parsed.list
         } catch {
             return undefined
         }

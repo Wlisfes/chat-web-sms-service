@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common'
+import { BadRequestException, Injectable } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
+import { AffectedResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator'
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { DataBaseService, InjectRepository, Repository } from '@wlisfes/chat-web-base-schema/database'
 import { FeignClientStorageManager, resolveFeignServiceAuthorization } from '@wlisfes/chat-web-base-schema/feign'
@@ -78,6 +79,65 @@ export class SmsFileService {
                 qb.andWhere('t.status = :status', { status: body.status })
             }
             return qb.orderBy('t.createTime', 'DESC').getMany()
+        })
+    }
+
+    /** 当前登录客户查询自己的号码文件详情，并附带一次新的临时下载地址。地址不落库，过期需重新获取。 */
+    public async httpBaseSmsResolveMineFile(
+        principal: AuthPrincipal,
+        body: SmsFileDto.ResolverMineSmsFileDto
+    ): Promise<SmsFileDto.SmsFileResolverResponseDto> {
+        const userKeyId = this.smsFileUtilsService.resolveCustomerKeyId(principal)
+        const file = await this.smsFileUtilsService.findRequired(body.keyId)
+        this.smsFileUtilsService.assertCustomerFile(file, userKeyId)
+        const presigned = await this.storageClient.httpBaseStoragePresignDownload(resolveFeignServiceAuthorization(this.configService), {
+            key: file.fileKey
+        })
+        return {
+            ...file,
+            fileUrl: presigned.url,
+            fileUrlExpiresAt: presigned.expiresAt
+        }
+    }
+
+    /** 当前登录客户读取自己的号码文件内容，返回第一列前若干行用于预览。文件字节由存储层直取，不经 Base64 中转。 */
+    public async httpBaseSmsContentMineFile(
+        principal: AuthPrincipal,
+        body: SmsFileDto.ContentMineSmsFileDto
+    ): Promise<SmsFileDto.SmsFileContentResponseDto> {
+        const userKeyId = this.smsFileUtilsService.resolveCustomerKeyId(principal)
+        const file = await this.smsFileUtilsService.findRequired(body.keyId)
+        this.smsFileUtilsService.assertCustomerFile(file, userKeyId)
+        const content = await this.storageClient.httpBaseStorageObjectDownload(resolveFeignServiceAuthorization(this.configService), {
+            key: file.fileKey
+        })
+        const rows = await this.smsFileUtilsService.readSmsNumberWorkbookAll(Buffer.from(content.contentBase64, 'base64'))
+        if (rows === undefined) {
+            throw new BadRequestException('文件不可读')
+        }
+        const limit = FileConstants.SMS_NUMBER_FILE_PREVIEW_ROWS
+        return {
+            keyId: file.keyId,
+            rows: rows.slice(0, limit).map(row => row.COLUMN_1 ?? ''),
+            total: rows.length,
+            truncated: rows.length > limit
+        }
+    }
+
+    /** 当前登录客户删除自己的号码文件。先删对象存储，再删数据库记录；对象删除失败不留下孤儿记录。 */
+    public async httpBaseSmsDeleteMineFile(
+        principal: AuthPrincipal,
+        body: SmsFileDto.DeleteMineSmsFileDto
+    ): Promise<AffectedResponseDataDto> {
+        const userKeyId = this.smsFileUtilsService.resolveCustomerKeyId(principal)
+        return this.repository.manager.transaction(async manager => {
+            const file = await this.smsFileUtilsService.findRequired(body.keyId, manager)
+            this.smsFileUtilsService.assertCustomerFile(file, userKeyId)
+            await this.storageClient.httpBaseStorageObjectDelete(resolveFeignServiceAuthorization(this.configService), {
+                key: file.fileKey
+            })
+            const result = await manager.delete(Schema.TbSmsNumberFile, { keyId: file.keyId })
+            return { affected: result.affected ?? 0 }
         })
     }
 

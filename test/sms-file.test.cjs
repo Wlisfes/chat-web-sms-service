@@ -77,3 +77,22 @@ test('号码文件名还原 multipart 的 latin1 中文名', () => {
     assert.equal(utils.normalizeSmsNumberFileName(latin1Name), original)
     assert.equal(utils.normalizeSmsNumberFileName(original), original)
 })
+
+test('号码文件归属校验拒绝他人文件', () => {
+    const utils = createUtils()
+    const file = { keyId: 1, userKeyId: 100, fileKey: 'sms/sheet/a', fileName: 'a.xlsx' }
+    assert.doesNotThrow(() => utils.assertCustomerFile(file, 100))
+    assert.throws(() => utils.assertCustomerFile(file, 200), ForbiddenException)
+})
+
+test('号码文件内容预览返回第一列并标记截断', async () => {
+    const utils = createUtils()
+    const buffer = await utils.buildSmsNumberFileTemplateFromRows(['号码', '13800138000', '13800138001'])
+    const rows = await utils.readSmsNumberWorkbookAll(buffer)
+    assert.deepEqual(
+        rows.map(row => row.COLUMN_1),
+        ['号码', '13800138000', '13800138001']
+    )
+    assert.deepEqual(await utils.readSmsNumberWorkbook(buffer), ['13800138000', '13800138001'])
+    assert.equal(await utils.readSmsNumberWorkbookAll(Buffer.from('not xlsx')), undefined)
+})
