@@ -90,8 +90,16 @@ export class SmsFileService {
         const { contentType } = this.smsFileUtilsService.resolveNumberFileUpload(file)
         // 大文件不走 Base64 中转：先向 Storage 申请预签名上传地址，再把文件内容直传 Garage。
         const authorization = resolveFeignServiceAuthorization(this.configService)
-        const presigned = await this.storageClient.httpBaseStoragePresignUpload(authorization, { key: fileKey, contentType })
-        const upload = await fetch(presigned.url, { method: presigned.method, headers: presigned.headers, body: file.buffer })
+        const presigned = await this.storageClient.httpBaseStoragePresignUpload(authorization, {
+            key: fileKey,
+            contentType
+        })
+        const upload = await fetch(presigned.url, {
+            method: presigned.method,
+            headers: presigned.headers,
+            // fetch 的 BodyInit 不含 Buffer，包装为 Uint8Array 以同时满足 DOM 与 undici 类型。
+            body: new Uint8Array(file.buffer)
+        })
         if (!upload.ok) {
             throw new BadGatewayException(`号码文件写入存储失败：HTTP ${upload.status}`)
         }
