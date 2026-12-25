@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { BadGatewayException, Injectable } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { DataBaseService, InjectRepository, Repository } from '@wlisfes/chat-web-base-schema/database'
@@ -87,12 +87,14 @@ export class SmsFileService {
         const parsed = await this.smsFileUtilsService.parseSmsNumberFile(file?.buffer ?? Buffer.alloc(0))
         const fileKey = this.smsFileUtilsService.buildObjectKey()
         const fileId = this.smsFileUtilsService.resolveSmsNumberFileId(fileKey)
-        const { contentBase64, contentType } = this.smsFileUtilsService.prepareNumberFile(file)
-        await this.storageClient.httpBaseStoragePutObject(resolveFeignServiceAuthorization(this.configService), {
-            key: fileKey,
-            contentBase64,
-            contentType
-        })
+        const { contentType } = this.smsFileUtilsService.resolveNumberFileUpload(file)
+        // 大文件不走 Base64 中转：先向 Storage 申请预签名上传地址，再把文件内容直传 Garage。
+        const authorization = resolveFeignServiceAuthorization(this.configService)
+        const presigned = await this.storageClient.httpBaseStoragePresignUpload(authorization, { key: fileKey, contentType })
+        const upload = await fetch(presigned.url, { method: presigned.method, headers: presigned.headers, body: file.buffer })
+        if (!upload.ok) {
+            throw new BadGatewayException(`号码文件写入存储失败：HTTP ${upload.status}`)
+        }
         try {
             const newFile = this.repository.create({
                 userKeyId,
@@ -112,7 +114,9 @@ export class SmsFileService {
             return await this.repository.save(newFile)
         } catch (error) {
             await this.storageClient
-                .httpBaseStorageObjectDelete(resolveFeignServiceAuthorization(this.configService), { key: fileKey })
+                .httpBaseStorageObjectDelete(resolveFeignServiceAuthorization(this.configService), {
+                    key: fileKey
+                })
                 .catch(() => undefined)
             throw error
         }

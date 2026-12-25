@@ -64,18 +64,15 @@ export class SmsFileUtilsService {
         return `${FileConstants.SMS_NUMBER_FILE_KEY_PREFIX}/${randomUUID()}`
     }
 
-    /** 校验号码文件大小并准备对象内容。超过上限时拒绝，不改走预签名。 */
-    public prepareNumberFile(file: SmsUploadedNumberFile): { contentBase64: string; contentType: string } {
+    /** 校验号码文件大小并返回内容类型。文件内容经预签名地址直传 Garage，不做 Base64 中转。 */
+    public resolveNumberFileUpload(file: SmsUploadedNumberFile): { contentType: string } {
         if (!file?.buffer?.length) {
             throw new BadRequestException('上传文件不能为空')
         }
         if (file.size > FileConstants.SMS_NUMBER_FILE_MAX_UPLOAD_BYTES) {
             throw new PayloadTooLargeException('号码文件不能超过100MB')
         }
-        return {
-            contentBase64: file.buffer.toString('base64'),
-            contentType: file.mimetype || 'text/plain'
-        }
+        return { contentType: file.mimetype || 'text/plain' }
     }
 
     /** 解析号码文件。只接受模板 xlsx，第一列每个非空单元格算一个号码。 */
