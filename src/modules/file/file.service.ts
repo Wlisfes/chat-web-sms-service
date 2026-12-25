@@ -50,6 +50,32 @@ export class SmsFileService {
         })
     }
 
+    /** 当前登录客户查询自己的号码文件下拉。客户主键从网关身份解析，不接收 userKeyId。 */
+    public async httpBaseSmsSelectMineFile(
+        principal: AuthPrincipal,
+        body: SmsFileDto.SelectMineSmsFileDto
+    ): Promise<SmsFileDto.SmsFileSelectResponseDto[]> {
+        const userKeyId = this.smsFileUtilsService.resolveCustomerKeyId(principal)
+        return this.database.builder(this.repository, async qb => {
+            qb.select([
+                't.keyId',
+                't.fileId',
+                't.fileName',
+                't.fileSize',
+                't.status',
+                't.validCount',
+                't.invalidCount',
+                't.duplicateCount',
+                't.totalCount'
+            ])
+            qb.andWhere('t.userKeyId = :userKeyId', { userKeyId })
+            if (isNotEmpty(body.status)) {
+                qb.andWhere('t.status = :status', { status: body.status })
+            }
+            return qb.orderBy('t.createTime', 'DESC').getMany()
+        })
+    }
+
     /** 当前登录客户上传号码文件。文件进 Garage，数据库只保存对象键和解析统计。 */
     public async httpBaseSmsUploadMineFile(principal: AuthPrincipal, file: SmsUploadedNumberFile): Promise<SmsFileDto.SmsFileResponseDto> {
         const userKeyId = this.smsFileUtilsService.resolveCustomerKeyId(principal)
