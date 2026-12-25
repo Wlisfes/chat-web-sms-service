@@ -54,6 +54,18 @@ export class SmsFileSelectResponseDto extends PickType(Schema.TbSmsNumberFileDto
 /** 号码文件响应。 */
 export class SmsFileResponseDto extends Schema.TbSmsNumberFileDto {}
 
+/** 上传号码文件响应：在落库字段基础上附带临时下载地址，地址过期后不可访问，不落库。 */
+export class SmsUploadFileResponseDto extends SmsFileResponseDto {
+    @ApiProperty({
+        description: '临时下载预签名地址，默认 900 秒过期',
+        example: 'https://chat-web-garage.lisfes.cn/web/sms/sheet/a.bin?X-Amz-Expires=900'
+    })
+    fileUrl: string
+
+    @ApiProperty({ description: '临时下载地址过期时间（ISO 8601）', example: '2026-12-25T10:15:00.000Z' })
+    fileUrlExpiresAt: string
+}
+
 /** 分页查询号码文件响应：POST /file/mine/column。 */
 export class SmsFilePageResponseDto extends PageResponseDataDto {
     @ApiProperty({ description: '号码文件列表', type: [SmsFileResponseDto] })

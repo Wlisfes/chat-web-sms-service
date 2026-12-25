@@ -5,6 +5,7 @@ import { DataBaseService, InjectRepository, Repository } from '@wlisfes/chat-web
 import { FeignClientStorageManager, resolveFeignServiceAuthorization } from '@wlisfes/chat-web-base-schema/feign'
 import { fetchVagueKeyword, isNotEmpty, PageResult } from '@wlisfes/chat-web-base-schema/utils'
 import { SmsFileUtilsService, type SmsUploadedNumberFile } from '@/modules/file/file.utils.service'
+import * as FileConstants from '@/modules/file/file.constants'
 import * as SmsFileDto from '@/modules/file/dto/file.dto'
 import * as Schema from '@wlisfes/chat-web-base-schema'
 
@@ -80,26 +81,26 @@ export class SmsFileService {
         })
     }
 
-    /** 当前登录客户上传号码文件。文件进 Garage，数据库只保存对象键和解析统计。 */
-    public async httpBaseSmsUploadMineFile(principal: AuthPrincipal, file: SmsUploadedNumberFile): Promise<SmsFileDto.SmsFileResponseDto> {
+    /** 当前登录客户上传号码文件。文件进 Garage，数据库只保存对象键和解析统计；fileUrl 为临时下载地址，只返回前端不落库。 */
+    public async httpBaseSmsUploadMineFile(
+        principal: AuthPrincipal,
+        file: SmsUploadedNumberFile
+    ): Promise<SmsFileDto.SmsUploadFileResponseDto> {
         const userKeyId = this.smsFileUtilsService.resolveCustomerKeyId(principal)
         const fileName = this.smsFileUtilsService.normalizeSmsNumberFileName(file?.originalname)
         const parsed = await this.smsFileUtilsService.parseSmsNumberFile(file?.buffer ?? Buffer.alloc(0))
-        const fileKey = this.smsFileUtilsService.buildObjectKey()
-        const fileId = this.smsFileUtilsService.resolveSmsNumberFileId(fileKey)
-        const { contentType } = this.smsFileUtilsService.resolveNumberFileUpload(file)
-        // 统一走 base-schema 封装的预签名直传：申请预签名地址后文件原文直传 Garage，不经服务中转。
-        await this.storageClient.uploadStorageBuffer(resolveFeignServiceAuthorization(this.configService), {
-            key: fileKey,
+        // 统一走 base-schema 封装的预签名直传：存储层生成对象键、直传 Garage 并签临时下载地址。
+        const uploaded = await this.storageClient.uploadStorageBuffer(resolveFeignServiceAuthorization(this.configService), {
+            directory: FileConstants.SMS_NUMBER_FILE_KEY_PREFIX,
             buffer: file.buffer,
-            contentType
+            contentType: file.mimetype
         })
         try {
             const newFile = this.repository.create({
                 userKeyId,
-                fileId,
+                fileId: uploaded.id,
                 fileName,
-                fileKey,
+                fileKey: uploaded.key,
                 fileSize: file.size,
                 status: parsed.status,
                 validCount: parsed.validCount,
@@ -110,11 +111,16 @@ export class SmsFileService {
                 createBy: principal.uid,
                 modifyBy: principal.uid
             })
-            return await this.repository.save(newFile)
+            const saved = await this.repository.save(newFile)
+            return {
+                ...saved,
+                fileUrl: uploaded.fileUrl,
+                fileUrlExpiresAt: uploaded.fileUrlExpiresAt
+            }
         } catch (error) {
             await this.storageClient
                 .httpBaseStorageObjectDelete(resolveFeignServiceAuthorization(this.configService), {
-                    key: fileKey
+                    key: uploaded.key
                 })
                 .catch(() => undefined)
             throw error
