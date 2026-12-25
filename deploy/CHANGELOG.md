@@ -1,5 +1,11 @@
 # SMS 部署变更记录
 
+## 2026-12-25（更新）：上传改由存储层生成键并返回临时下载地址
+
+- 影响机器：`chat-home-server`。
+- 变更内容：`uploadStorageBuffer` 入参由 `key` 改为 `directory`，对象键由存储层按「目录/随机 UUID」生成并返回 `id`、`key`、`fileUrl`（默认 900 秒过期的预签名下载地址，只返回前端不落库）；`fileId` 直接用返回的 `id`。上传校验改用 base-schema 通用 `@UploadedFile({ maxSize, maxSizeMessage })` 参数装饰器，Controller 不再写空文件/大小判断。上传响应新增 `fileUrl`、`fileUrlExpiresAt`。需同步部署 `chat-web-storage-service` 与 base-schema 1.7.58。
+- 验证命令：`yarn test`（59 项）；上传号码文件后响应带 `fileUrl`，Garage `web` 桶出现 `sms/sheet/{uuid}` 对象。
+
 ## 2026-12-25（更新）：号码文件改用共享包 uploadStorageBuffer 直传
 
 - 影响机器：`chat-home-server`。
