@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { DeleteObjectCommand, PutObjectCommand, S3Client, S3ServiceException } from '@aws-sdk/client-s3'
 import { allLocales, Faker } from '@faker-js/faker'
-import { BadGatewayException, BadRequestException, ForbiddenException, Inject, Injectable, PayloadTooLargeException } from '@nestjs/common'
+import { BadRequestException, ForbiddenException, Injectable, PayloadTooLargeException } from '@nestjs/common'
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { moment } from '@wlisfes/chat-web-base-schema/utils'
-import { type SmsFileGarageConfig } from '@/modules/file/file.options'
 import * as Schema from '@wlisfes/chat-web-base-schema'
 import * as FileConstants from '@/modules/file/file.constants'
 
@@ -14,13 +12,6 @@ export interface SmsUploadedNumberFile {
     originalname?: string
     mimetype?: string
     size: number
-}
-
-/** 写入 Garage 后的对象信息。 */
-export interface SmsNumberFileObject {
-    key: string
-    size: number
-    contentType: string
 }
 
 /** 号码文件解析结果。内容不落库，只保留计数和格式结论。 */
@@ -45,20 +36,10 @@ interface SmsNumberDirection {
 /** 只用于随机挑选国家方向，号码本身按模板数字位生成。 */
 const SMS_NUMBER_FAKER = new Faker({ locale: [allLocales.en] })
 
-/** 日期分段补零，保证对象键按天可排序。 */
-function pad(value: number): string {
-    return String(value).padStart(2, '0')
-}
-
 @Injectable()
 export class SmsFileUtilsService {
     /** 国家方向只整理一次，后续下载直接复用。 */
     private smsNumberDirections?: SmsNumberDirection[]
-
-    constructor(
-        @Inject(FileConstants.S3) private readonly s3: S3Client,
-        @Inject(FileConstants.S3_CONFIG) private readonly config: SmsFileGarageConfig
-    ) {}
 
     /** 网关把 C 端客户主键放在 uid。 */
     public resolveCustomerKeyId(principal: AuthPrincipal): number {
@@ -78,57 +59,23 @@ export class SmsFileUtilsService {
         return fileId
     }
 
-    /** 生成客户隔离的对象键。文件名不进入键，避免超长和特殊字符。 */
-    public buildObjectKey(userKeyId: number): string {
-        const date = new Date()
-        const day = `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}`
-        return `${FileConstants.SMS_NUMBER_FILE_KEY_PREFIX}/${userKeyId}/${day}/${randomUUID()}`
+    /** 生成号码文件对象键：前缀 + UUID。文件名不进入键，避免超长和特殊字符。 */
+    public buildObjectKey(): string {
+        return `${FileConstants.SMS_NUMBER_FILE_KEY_PREFIX}/${randomUUID()}`
     }
 
-    /** 把号码文件写入 Garage。超过上限时拒绝，不改走预签名。 */
-    public async putNumberFile(file: SmsUploadedNumberFile, key: string): Promise<SmsNumberFileObject> {
+    /** 校验号码文件大小并准备对象内容。超过上限时拒绝，不改走预签名。 */
+    public prepareNumberFile(file: SmsUploadedNumberFile): { contentBase64: string; contentType: string } {
         if (!file?.buffer?.length) {
             throw new BadRequestException('上传文件不能为空')
         }
         if (file.size > FileConstants.SMS_NUMBER_FILE_MAX_UPLOAD_BYTES) {
             throw new PayloadTooLargeException('号码文件不能超过100MB')
         }
-        const contentType = file.mimetype || 'text/plain'
-        try {
-            await this.s3.send(
-                new PutObjectCommand({
-                    Bucket: this.config.bucket,
-                    Key: key,
-                    Body: file.buffer,
-                    ContentType: contentType
-                })
-            )
-            return { key, size: file.size, contentType }
-        } catch (error) {
-            throw this.toException(error)
+        return {
+            contentBase64: file.buffer.toString('base64'),
+            contentType: file.mimetype || 'text/plain'
         }
-    }
-
-    /** 数据库写入失败时删除已经上传的对象，避免留下无记录文件。 */
-    public async removeNumberFile(key: string): Promise<void> {
-        try {
-            await this.s3.send(new DeleteObjectCommand({ Bucket: this.config.bucket, Key: key }))
-        } catch (error) {
-            throw this.toException(error)
-        }
-    }
-
-    /** 把 S3 SDK 错误转成中文 HTTP 异常。已是业务异常的原样抛出。 */
-    private toException(error: unknown): Error {
-        if (error instanceof BadRequestException || error instanceof PayloadTooLargeException || error instanceof BadGatewayException) {
-            return error
-        }
-        const sdkError = error as S3ServiceException
-        const status = sdkError.$metadata?.httpStatusCode
-        if (status === 404 || sdkError.name === 'NotFound' || sdkError.name === 'NoSuchKey') {
-            return new BadGatewayException('Garage 对象不存在')
-        }
-        return new BadGatewayException('Garage 对象存储暂不可用')
     }
 
     /** 解析号码文件。只接受模板 xlsx，第一列每个非空单元格算一个号码。 */

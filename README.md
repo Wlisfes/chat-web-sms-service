@@ -60,7 +60,7 @@ yarn dev
 { "count": 1000, "type": "SOTP", "batchSize": 200 }
 ```
 
-`count` 1–10000，`type` 可选（不传逐条随机），`batchSize` 1–1000 控制单批并发。与单条 `GET /dispatch/submit/simulate` 共用 faker 内容和 `chat.sms.submit` 队列，响应只返回前 100 个 `msgIds`。配合 `chat-web-observe-service` 的 `ledger.redis` 外置去重，可累积多批次到百万级而不受 Observe 重启影响。详见 Observe 服务 README。
+`count` 1–10000，`type` 可选（不传逐条随机），`batchSize` 1–1000 控制单批并发。与单条 `GET /dispatch/submit/simulate` 共用 faker 内容和 `chat.sms.submit` 队列，响应只返回前 100 个 `msgIds`。原 Observe 模拟发送服务已下线并改造成 `chat-web-storage-service`（统一对象存储服务）；号码文件上传改由该服务写入 Garage。详见 Storage 服务 README。
 
 ## 验证
 

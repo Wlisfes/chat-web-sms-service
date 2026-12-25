@@ -72,11 +72,11 @@ test('号码文件名去掉路径并拒绝空名', () => {
 
 test('号码文件ID取对象键末尾的 UUID', () => {
     const utils = createUtils()
-    const fileKey = utils.buildObjectKey(10241014)
+    const fileKey = utils.buildObjectKey()
     const fileId = utils.resolveSmsNumberFileId(fileKey)
     assert.match(fileId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
-    assert.equal(fileKey.endsWith(`/${fileId}`), true)
-    assert.throws(() => utils.resolveSmsNumberFileId('sms/sheet/10241014/20261206/not-a-uuid'), Error)
+    assert.equal(fileKey, `sms/sheet/${fileId}`)
+    assert.throws(() => utils.resolveSmsNumberFileId('sms/sheet/not-a-uuid'), Error)
 })
 
 test('号码文件名还原 multipart 的 latin1 中文名', () => {

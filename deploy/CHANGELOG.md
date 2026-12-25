@@ -1,5 +1,14 @@
 # SMS 部署变更记录
 
+## 2026-12-25：号码文件上传改用 Storage 服务 Feign
+
+- 影响机器：`chat-home-server`。
+- 变更内容：号码文件上传由 SMS 自建 Garage 封装（`@aws-sdk/client-s3`、`file.options.ts`、`file.utils.service.ts` 的 S3 操作）改为调用 `chat-web-storage-service` 的 Feign 接口 `POST /feign/storage/object/put`（Base64 传递内容），数据库写入失败时调用 `POST /feign/storage/object/delete` 清理。对象键保持 `sms/sheet/{userKeyId}/{YYYYMMDD}/{uuid}` 前缀兼容历史文件；号码解析与模板生成仍留在 SMS。
+- 依赖：包含 Storage Feign 契约的 `@wlisfes/chat-web-base-schema`（≥1.7.56），并已部署 `chat-web-storage-service` 与网关 `/feign/storage` 路由。
+- 机器侧操作：Nacos `chat-web-sms-service.yaml` 无需再给 SMS 配置 `garage` 节点（Storage 服务读取它自己的 `garage` 节点）；`.env` 无需修改。确认 `gateway.feign.url`、`gateway.feign.service_token` 已配置且 Storage 服务已上线。
+- 验证命令：`yarn test`；上传号码文件后返回的 `fileKey` 不变，Garage `web` 桶出现对应对象；关掉 SMS 数据库写入时对象被删除不留孤儿。
+- 回滚方法：回退 SMS 镜像到使用 `@aws-sdk/client-s3` 直连 Garage 的版本，并恢复 Nacos `garage` 节点。
+
 ## 2026-12-23：限制容器 CPU 与内存
 
 - 影响机器：`chat-home-server`，Compose 项目 `chat-web-service`。

@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { DataBaseService, InjectRepository, Repository } from '@wlisfes/chat-web-base-schema/database'
+import { FeignClientStorageManager, resolveFeignServiceAuthorization } from '@wlisfes/chat-web-base-schema/feign'
 import { fetchVagueKeyword, isNotEmpty, PageResult } from '@wlisfes/chat-web-base-schema/utils'
 import { SmsFileUtilsService, type SmsUploadedNumberFile } from '@/modules/file/file.utils.service'
 import * as SmsFileDto from '@/modules/file/dto/file.dto'
@@ -11,7 +13,9 @@ export class SmsFileService {
     constructor(
         @InjectRepository(Schema.TbSmsNumberFile) private readonly repository: Repository<Schema.TbSmsNumberFile>,
         private readonly database: DataBaseService,
-        private readonly smsFileUtilsService: SmsFileUtilsService
+        private readonly smsFileUtilsService: SmsFileUtilsService,
+        private readonly configService: ConfigService,
+        private readonly storageClient: FeignClientStorageManager
     ) {}
 
     /** 号码文件静态枚举。 */
@@ -81,9 +85,14 @@ export class SmsFileService {
         const userKeyId = this.smsFileUtilsService.resolveCustomerKeyId(principal)
         const fileName = this.smsFileUtilsService.normalizeSmsNumberFileName(file?.originalname)
         const parsed = await this.smsFileUtilsService.parseSmsNumberFile(file?.buffer ?? Buffer.alloc(0))
-        const fileKey = this.smsFileUtilsService.buildObjectKey(userKeyId)
+        const fileKey = this.smsFileUtilsService.buildObjectKey()
         const fileId = this.smsFileUtilsService.resolveSmsNumberFileId(fileKey)
-        await this.smsFileUtilsService.putNumberFile(file, fileKey)
+        const { contentBase64, contentType } = this.smsFileUtilsService.prepareNumberFile(file)
+        await this.storageClient.httpBaseStoragePutObject(resolveFeignServiceAuthorization(this.configService), {
+            key: fileKey,
+            contentBase64,
+            contentType
+        })
         try {
             const newFile = this.repository.create({
                 userKeyId,
@@ -102,7 +111,9 @@ export class SmsFileService {
             })
             return await this.repository.save(newFile)
         } catch (error) {
-            await this.smsFileUtilsService.removeNumberFile(fileKey)
+            await this.storageClient
+                .httpBaseStorageObjectDelete(resolveFeignServiceAuthorization(this.configService), { key: fileKey })
+                .catch(() => undefined)
             throw error
         }
     }
