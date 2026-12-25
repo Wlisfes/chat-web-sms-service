@@ -1,10 +1,10 @@
 # SMS 部署变更记录
 
-## 2026-12-25（更新）：号码文件改为预签名直传 Garage
+## 2026-12-25（更新）：号码文件改用共享包 uploadStorageBuffer 直传
 
 - 影响机器：`chat-home-server`。
-- 变更内容：号码文件上传不再经 Storage 服务 Base64 中转（JSON 体有限且大文件低效）。改为调用 `POST /feign/storage/presign/upload` 获取预签名地址，SMS 直接把文件 Buffer HTTP PUT 到 Garage；数据库写入失败时仍调用 `POST /feign/storage/object/delete` 清理。上传大小上限仍为 100MB，不再受 Base64 中转 20MB 限制。
-- 依赖：`chat-web-storage-service` ≥ 提供 `/feign/storage/presign/upload` 的版本（同日发布）。
+- 变更内容：上传改调共享包封装方法 `FeignClientStorageManager.uploadStorageBuffer`（内部申请预签名地址后把文件 Buffer 直传 Garage），SMS 不再手写 fetch；Storage 的 Base64 中转上传端点已同步下线。数据库写入失败时仍调用 `POST /feign/storage/object/delete` 清理。上传大小上限仍为 100MB。
+- 依赖：`@wlisfes/chat-web-base-schema` ≥ 1.7.57，并已部署不含 `/object/put` 的 `chat-web-storage-service`。
 - 验证命令：`yarn test`；实际上传一个号码文件后 Garage `web` 桶出现 `sms/sheet/{uuid}` 对象。
 
 ## 2026-12-25：号码文件上传改用 Storage 服务 Feign
