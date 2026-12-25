@@ -1,6 +1,6 @@
-import { BadRequestException, Body, Get, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common'
+import { Body, Get, Post, Query, Res, UseInterceptors } from '@nestjs/common'
 import { SmsFileUtilsService, type SmsUploadedNumberFile } from '@/modules/file/file.utils.service'
-import { ApiServiceDecorator, ApifoxController } from '@wlisfes/chat-web-base-schema/decorator'
+import { ApiServiceDecorator, ApifoxController, UploadedFile } from '@wlisfes/chat-web-base-schema/decorator'
 import { CurrentPrincipal, type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { SMS_NUMBER_FILE_MAX_UPLOAD_BYTES } from '@/modules/file/file.constants'
 import { SmsFileService } from '@/modules/file/file.service'
@@ -71,16 +71,18 @@ export class SmsFileController {
     @ApiConsumes('multipart/form-data')
     @ApiServiceDecorator(Post('mine/upload'), {
         operation: { summary: '当前登录客户上传号码文件' },
-        response: { type: SmsFileDto.SmsFileResponseDto, description: '上传后的号码文件记录' }
+        response: { type: SmsFileDto.SmsUploadFileResponseDto, description: '上传后的号码文件记录与临时下载地址' }
     })
     @UseInterceptors(FileInterceptor('file', { limits: { fileSize: SMS_NUMBER_FILE_MAX_UPLOAD_BYTES } }))
     public async httpBaseSmsUploadMineFile(
         @CurrentPrincipal() principal: AuthPrincipal,
-        @UploadedFile() file: SmsUploadedNumberFile
-    ): Promise<SmsFileDto.SmsFileResponseDto> {
-        if (!file) {
-            throw new BadRequestException('上传文件不能为空')
-        }
+        @UploadedFile({
+            maxSize: SMS_NUMBER_FILE_MAX_UPLOAD_BYTES,
+            maxSizeLabel: '100MB',
+            maxSizeMessage: '号码文件不能超过100MB'
+        })
+        file: SmsUploadedNumberFile
+    ): Promise<SmsFileDto.SmsUploadFileResponseDto> {
         return this.smsFileService.httpBaseSmsUploadMineFile(principal, file)
     }
 }

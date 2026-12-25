@@ -1,18 +1,13 @@
-import { randomUUID } from 'node:crypto'
 import { allLocales, Faker } from '@faker-js/faker'
-import { BadRequestException, ForbiddenException, Injectable, PayloadTooLargeException } from '@nestjs/common'
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common'
+import { type UploadedFileInfo } from '@wlisfes/chat-web-base-schema/decorator'
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { moment } from '@wlisfes/chat-web-base-schema/utils'
 import * as Schema from '@wlisfes/chat-web-base-schema'
 import * as FileConstants from '@/modules/file/file.constants'
 
 /** 经 multipart 上传的号码文件。 */
-export interface SmsUploadedNumberFile {
-    buffer: Buffer
-    originalname?: string
-    mimetype?: string
-    size: number
-}
+export type SmsUploadedNumberFile = UploadedFileInfo
 
 /** 号码文件解析结果。内容不落库，只保留计数和格式结论。 */
 export interface SmsNumberFileParseResult {
@@ -48,31 +43,6 @@ export class SmsFileUtilsService {
             throw new ForbiddenException('当前登录客户无效')
         }
         return userKeyId
-    }
-
-    /** 取对象键末尾的 UUID 作为号码文件 ID。 */
-    public resolveSmsNumberFileId(fileKey: string): string {
-        const fileId = fileKey.split('/').pop() ?? ''
-        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(fileId)) {
-            throw new BadRequestException('号码文件ID无效')
-        }
-        return fileId
-    }
-
-    /** 生成号码文件对象键：前缀 + UUID。文件名不进入键，避免超长和特殊字符。 */
-    public buildObjectKey(): string {
-        return `${FileConstants.SMS_NUMBER_FILE_KEY_PREFIX}/${randomUUID()}`
-    }
-
-    /** 校验号码文件大小并返回内容类型。文件内容经预签名地址直传 Garage，不做 Base64 中转。 */
-    public resolveNumberFileUpload(file: SmsUploadedNumberFile): { contentType: string } {
-        if (!file?.buffer?.length) {
-            throw new BadRequestException('上传文件不能为空')
-        }
-        if (file.size > FileConstants.SMS_NUMBER_FILE_MAX_UPLOAD_BYTES) {
-            throw new PayloadTooLargeException('号码文件不能超过100MB')
-        }
-        return { contentType: file.mimetype || 'text/plain' }
     }
 
     /** 解析号码文件。只接受模板 xlsx，第一列每个非空单元格算一个号码。 */
