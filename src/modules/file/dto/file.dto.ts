@@ -54,6 +54,36 @@ export class SmsFileSelectResponseDto extends PickType(Schema.TbSmsNumberFileDto
 /** 号码文件响应。 */
 export class SmsFileResponseDto extends Schema.TbSmsNumberFileDto {}
 
+/** 当前登录客户查询号码文件详情入参：POST /file/mine/resolve。 */
+export class ResolverMineSmsFileDto {
+    @ApiProperty({ description: '号码文件主键', example: 1 })
+    @Type(() => Number)
+    @IsInt({ message: '号码文件主键必须是整数' })
+    @Min(1, { message: '号码文件主键必须大于0' })
+    keyId: number
+}
+
+/** 当前登录客户删除号码文件入参：POST /file/mine/delete。 */
+export class DeleteMineSmsFileDto {
+    @ApiProperty({ description: '号码文件主键', example: 1 })
+    @Type(() => Number)
+    @IsInt({ message: '号码文件主键必须是整数' })
+    @Min(1, { message: '号码文件主键必须大于0' })
+    keyId: number
+}
+
+/** 号码文件详情响应：在落库字段基础上附带当前仍可用的临时下载地址，地址过期后需重新获取。 */
+export class SmsFileResolverResponseDto extends SmsFileResponseDto {
+    @ApiProperty({
+        description: '临时下载预签名地址，默认 900 秒过期',
+        example: 'https://chat-web-garage.lisfes.cn/web/sms/sheet/a.bin?X-Amz-Expires=900'
+    })
+    fileUrl: string
+
+    @ApiProperty({ description: '临时下载地址过期时间（ISO 8601）', example: '2026-12-25T10:15:00.000Z' })
+    fileUrlExpiresAt: string
+}
+
 /** 上传号码文件响应：在落库字段基础上附带临时下载地址，地址过期后不可访问，不落库。 */
 export class SmsUploadFileResponseDto extends SmsFileResponseDto {
     @ApiProperty({
@@ -70,4 +100,28 @@ export class SmsUploadFileResponseDto extends SmsFileResponseDto {
 export class SmsFilePageResponseDto extends PageResponseDataDto {
     @ApiProperty({ description: '号码文件列表', type: [SmsFileResponseDto] })
     list: SmsFileResponseDto[]
+}
+
+/** 当前登录客户查询号码文件内容入参：POST /file/mine/content。 */
+export class ContentMineSmsFileDto {
+    @ApiProperty({ description: '号码文件主键', example: 1 })
+    @Type(() => Number)
+    @IsInt({ message: '号码文件主键必须是整数' })
+    @Min(1, { message: '号码文件主键必须大于0' })
+    keyId: number
+}
+
+/** 号码文件内容响应：POST /file/mine/content。返回第一列号码行（含表头）与总行数，供前端预览前若干行。 */
+export class SmsFileContentResponseDto {
+    @ApiProperty({ description: '号码文件主键', example: 1 })
+    keyId: number
+
+    @ApiProperty({ description: '第一列各行文本，第一行为表头', type: [String], example: ['号码', '13800138000'] })
+    rows: string[]
+
+    @ApiProperty({ description: '文件实际总行数（含表头），可能大于返回的 rows 长度', example: 1001 })
+    total: number
+
+    @ApiProperty({ description: '是否只返回了前若干行', example: true })
+    truncated: boolean
 }

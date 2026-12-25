@@ -1,6 +1,6 @@
 import { Body, Get, Post, Query, Res, UseInterceptors } from '@nestjs/common'
 import { SmsFileUtilsService, type SmsUploadedNumberFile } from '@/modules/file/file.utils.service'
-import { ApiServiceDecorator, ApifoxController, UploadedFile } from '@wlisfes/chat-web-base-schema/decorator'
+import { AffectedResponseDataDto, ApiServiceDecorator, ApifoxController, UploadedFile } from '@wlisfes/chat-web-base-schema/decorator'
 import { CurrentPrincipal, type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { SMS_NUMBER_FILE_MAX_UPLOAD_BYTES } from '@/modules/file/file.constants'
 import { SmsFileService } from '@/modules/file/file.service'
@@ -84,5 +84,41 @@ export class SmsFileController {
         file: SmsUploadedNumberFile
     ): Promise<SmsFileDto.SmsUploadFileResponseDto> {
         return this.smsFileService.httpBaseSmsUploadMineFile(principal, file)
+    }
+
+    @ApiServiceDecorator(Post('mine/resolve'), {
+        operation: { summary: '当前登录客户查询自己的号码文件详情' },
+        request: { source: 'body', type: SmsFileDto.ResolverMineSmsFileDto },
+        response: { type: SmsFileDto.SmsFileResolverResponseDto, description: '号码文件详情与临时下载地址' }
+    })
+    public async httpBaseSmsResolveMineFile(
+        @CurrentPrincipal() principal: AuthPrincipal,
+        @Body() body: SmsFileDto.ResolverMineSmsFileDto
+    ): Promise<SmsFileDto.SmsFileResolverResponseDto> {
+        return this.smsFileService.httpBaseSmsResolveMineFile(principal, body)
+    }
+
+    @ApiServiceDecorator(Post('mine/delete'), {
+        operation: { summary: '当前登录客户删除自己的号码文件' },
+        request: { source: 'body', type: SmsFileDto.DeleteMineSmsFileDto },
+        response: { type: AffectedResponseDataDto, description: '删除结果' }
+    })
+    public async httpBaseSmsDeleteMineFile(
+        @CurrentPrincipal() principal: AuthPrincipal,
+        @Body() body: SmsFileDto.DeleteMineSmsFileDto
+    ): Promise<AffectedResponseDataDto> {
+        return this.smsFileService.httpBaseSmsDeleteMineFile(principal, body)
+    }
+
+    @ApiServiceDecorator(Post('mine/content'), {
+        operation: { summary: '当前登录客户读取自己的号码文件内容预览' },
+        request: { source: 'body', type: SmsFileDto.ContentMineSmsFileDto },
+        response: { type: SmsFileDto.SmsFileContentResponseDto, description: '第一列号码行与总行数' }
+    })
+    public async httpBaseSmsContentMineFile(
+        @CurrentPrincipal() principal: AuthPrincipal,
+        @Body() body: SmsFileDto.ContentMineSmsFileDto
+    ): Promise<SmsFileDto.SmsFileContentResponseDto> {
+        return this.smsFileService.httpBaseSmsContentMineFile(principal, body)
     }
 }
