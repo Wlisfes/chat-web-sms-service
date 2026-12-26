@@ -128,8 +128,10 @@ export class SmsFileService {
         return this.repository.manager.transaction(async manager => {
             const parsed = await this.smsFileUtilsService.parseSmsNumberFile(file?.buffer ?? Buffer.alloc(0))
             // 统一走共享包声明的二进制上传接口：storage 负责生成对象键与文件信息、上传 Garage、落文件表并签发临下载地址。
+            // originalname 是 multipart 上传时的原始文件名，传给 storage 记录为 fileName，避免列表只显示 fileId。
             const uploaded = await this.storageClient.httpBaseStorageUploadObject(resolveFeignServiceAuthorization(this.configService), {
                 folder: FileConstants.SMS_NUMBER_FILE_KEY_PREFIX,
+                fileName: file.originalname,
                 buffer: file.buffer,
                 contentType: file.mimetype,
                 source: FileConstants.SMS_FILE_SOURCE,
