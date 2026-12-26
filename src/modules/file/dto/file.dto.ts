@@ -1,6 +1,6 @@
 import { ApiProperty, IntersectionType, PartialType, PickType } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
-import { IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator'
+import { IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator'
 import { EnumsResponseDto, PageResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator'
 import { PageDto, VagueDto } from '@wlisfes/chat-web-base-schema/utils'
 import * as FeignStorageDto from '@wlisfes/chat-web-base-schema/feign'
@@ -57,11 +57,11 @@ export class SmsFileResponseDto extends Schema.TbSmsNumberFileDto {}
 
 /** 当前登录客户查询号码文件详情入参：POST /file/mine/resolve。 */
 export class ResolverMineSmsFileDto {
-    @ApiProperty({ description: '号码文件主键', example: 1 })
-    @Type(() => Number)
-    @IsInt({ message: '号码文件主键必须是整数' })
-    @Min(1, { message: '号码文件主键必须大于0' })
-    keyId: number
+    @ApiProperty({ description: '号码文件ID：对象键末尾的随机 UUID', example: '680b5a6e-6054-42ea-a3f7-e9032630471b' })
+    @IsString({ message: '号码文件ID必须是字符串' })
+    @IsNotEmpty({ message: '号码文件ID不能为空' })
+    @MaxLength(36, { message: '号码文件ID长度不能超过36位' })
+    fileId: string
 }
 
 /** 当前登录客户删除号码文件入参：POST /file/mine/delete。 */
@@ -73,39 +73,8 @@ export class DeleteMineSmsFileDto {
     keyId: number
 }
 
-/** 号码文件详情响应：文件标识、名称、大小、对象键 + 临时下载地址、在线预览地址与过期时间，地址过期后需重新获取。 */
-export class SmsFileResolverResponseDto {
-    @ApiProperty({ description: '号码文件ID，取对象键末尾的 UUID', example: '680b5a6e-6054-42ea-a3f7-e9032630471b' })
-    fileId: string
-
-    @ApiProperty({ description: '号码文件名', example: 'numbers.xlsx' })
-    fileName: string
-
-    @ApiProperty({ description: '文件字节数', example: 20480 })
-    fileSize: number
-
-    @ApiProperty({
-        description: '号码文件对象键：文件内容不进数据库，与任务 file_key 使用同一键',
-        example: 'sms/sheet/20261203/numbers.xlsx'
-    })
-    fileKey: string
-
-    @ApiProperty({
-        description: '临时下载预签名地址，默认 900 秒过期',
-        example: 'https://chat-web-garage.lisfes.cn/web/sms/sheet/a.xlsx?X-Amz-Expires=900'
-    })
-    fileUrl: string
-
-    @ApiProperty({
-        description: '在线预览地址（checkUrl）：由 storage 随 fileUrl 配套返回的 kkFileView 预览入口，与 fileUrl 同时过期',
-        example:
-            'https://chat-web-kkfileview.lisfes.cn/onlinePreview?url=aHR0cHMlM0ElMkYlMkZjaGF0LXdlYi1nYXJhZ2UubGlzZmVzLmNuJTJGd2ViJTJGc21zJTJGc2hlZXQlMkZhLmJpbiUzRlgtQW16LUV4cGlyZXMlM0Q5MDA%3D'
-    })
-    checkUrl: string
-
-    @ApiProperty({ description: '临时下载地址过期时间，格式 yyyy-MM-dd HH:mm:ss', example: '2026-12-25 10:15:00' })
-    expires: string
-}
+/** 号码文件详情响应：与 storage 按文件 ID 查询文件信息响应（fileId / fileName / fileKey / fileSize / bucket / source / fileUrl / checkUrl / expire）同一份结构。 */
+export class SmsFileResolverResponseDto extends FeignStorageDto.StorageObjectResolveResponseDto {}
 
 /** 上传号码文件响应：与 storage 上传对象响应（fileId / fileName / fileKey / fileSize / fileUrl / checkUrl / expire）同一份结构。 */
 export class SmsUploadFileResponseDto extends FeignStorageDto.StorageUploadObjectResponseDto {}

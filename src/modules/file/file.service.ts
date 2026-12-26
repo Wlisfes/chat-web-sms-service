@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, NotFoundException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { AffectedResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator'
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
@@ -82,27 +82,24 @@ export class SmsFileService {
         })
     }
 
-    /** 当前登录客户查询自己的号码文件详情，并附带一次新的临时下载地址与在线预览地址。地址不落库，过期需重新获取。 */
+    /**
+     * 当前登录客户查询自己的号码文件详情与临时下载地址。
+     * 先按 fileId 查本服务的号码文件校验归属，再原样返回 storage 按 fileId 返回的文件信息与一次性下载地址。
+     */
     public async httpBaseSmsResolveMineFile(
         principal: AuthPrincipal,
         body: SmsFileDto.ResolverMineSmsFileDto
     ): Promise<SmsFileDto.SmsFileResolverResponseDto> {
         const userKeyId = this.smsFileUtilsService.resolveCustomerKeyId(principal)
-        const fileNode = await this.smsFileUtilsService.findRequired(body.keyId)
+        const fileNode = await this.smsFileUtilsService.findRequiredByFileId(body.fileId)
         this.smsFileUtilsService.assertCustomerFile(fileNode, userKeyId)
-        const presigned = await this.storageClient.httpBaseStoragePresignDownload(resolveFeignServiceAuthorization(this.configService), {
-            key: fileNode.fileKey
+        const storageFile = await this.storageClient.httpBaseStorageObjectResolver(resolveFeignServiceAuthorization(this.configService), {
+            fileId: body.fileId
         })
-        // 只暴露业务字段：下载预签名响应里的 bucket/key/headers/method 等 storage 内部字段不透出给前端。
-        return {
-            fileId: fileNode.fileId,
-            fileName: fileNode.fileName,
-            fileSize: fileNode.fileSize,
-            fileKey: fileNode.fileKey,
-            fileUrl: presigned.url,
-            checkUrl: presigned.checkUrl ?? '',
-            expires: presigned.expire
+        if (!storageFile?.fileUrl) {
+            throw new NotFoundException('号码文件不存在')
         }
+        return storageFile
     }
 
     /** 当前登录客户删除自己的号码文件。先删对象存储，再删数据库记录；对象删除失败不留下孤儿记录。 */

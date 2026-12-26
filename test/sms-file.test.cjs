@@ -52,42 +52,54 @@ test('号码文件模板按国家方向生成且号码都以该区号开头', as
     assert.throws(() => utils.resolveSmsNumberDirections('000'), Error)
 })
 
-test('号码文件详情只返回业务字段，不透出 storage 预签名内部字段', async () => {
+test('号码文件详情按 fileId 查询并原样返回 storage 文件信息与下载地址', async () => {
     const { SmsFileService } = require('../dist/modules/file/file.service')
     const service = Object.create(SmsFileService.prototype)
+    const lookedUp = []
+    const resolvedWith = []
     service.smsFileUtilsService = {
         resolveCustomerKeyId: value => Number(value.uid),
-        findRequired: async () => ({
-            fileId: 'f-1',
-            fileName: 'numbers.xlsx',
-            fileKey: 'sms/sheet/f-1.xlsx',
-            fileSize: 20480
-        }),
+        findRequiredByFileId: async fileId => {
+            lookedUp.push(fileId)
+            return {
+                fileId,
+                fileName: 'numbers.xlsx',
+                fileKey: 'sms/sheet/f-1.xlsx',
+                fileSize: 20480
+            }
+        },
         assertCustomerFile: () => {}
     }
     service.configService = { get: () => 'feign-token' }
     service.storageClient = {
-        httpBaseStoragePresignDownload: async () => ({
-            url: 'https://garage/web/sms/sheet/f-1.xlsx?X-Amz-Expires=900',
-            checkUrl: 'https://kkfileview/onlinePreview?url=abc',
-            method: 'GET',
-            headers: {},
-            expire: '2026-12-26 16:42:24',
-            bucket: 'web',
-            key: 'sms/sheet/f-1.xlsx',
-            fileId: 'f-1',
-            fileKey: 'sms/sheet/f-1.xlsx'
-        })
+        httpBaseStorageObjectResolver: async (_authorization, input) => {
+            resolvedWith.push(input)
+            return {
+                fileId: 'f-1',
+                fileName: 'numbers.xlsx',
+                fileKey: 'sms/sheet/f-1.xlsx',
+                fileSize: 20480,
+                bucket: 'web',
+                source: 'chat-web-sms-service',
+                fileUrl: 'https://garage/web/sms/sheet/f-1.xlsx?X-Amz-Expires=900',
+                checkUrl: 'https://kkfileview/onlinePreview?url=abc',
+                expire: '2026-12-26 16:42:24'
+            }
+        }
     }
-    const result = await service.httpBaseSmsResolveMineFile({ uid: '10241010' }, { keyId: 1 })
+    const result = await service.httpBaseSmsResolveMineFile({ uid: '10241010' }, { fileId: 'f-1' })
+    assert.deepEqual(lookedUp, ['f-1'])
+    assert.deepEqual(resolvedWith, [{ fileId: 'f-1' }])
     assert.deepEqual(result, {
         fileId: 'f-1',
         fileName: 'numbers.xlsx',
-        fileSize: 20480,
         fileKey: 'sms/sheet/f-1.xlsx',
+        fileSize: 20480,
+        bucket: 'web',
+        source: 'chat-web-sms-service',
         fileUrl: 'https://garage/web/sms/sheet/f-1.xlsx?X-Amz-Expires=900',
         checkUrl: 'https://kkfileview/onlinePreview?url=abc',
-        expires: '2026-12-26 16:42:24'
+        expire: '2026-12-26 16:42:24'
     })
 })
 

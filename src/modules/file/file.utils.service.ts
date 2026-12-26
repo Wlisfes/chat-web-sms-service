@@ -191,6 +191,22 @@ export class SmsFileUtilsService {
         return file
     }
 
+    /** 按文件 ID 查询必需的号码文件；fileId 即对象键末尾的随机 UUID。 */
+    public async findRequiredByFileId(fileId: string, manager?: EntityManager): Promise<Schema.TbSmsNumberFile> {
+        const repository = (manager ?? this.repository.manager).getRepository(Schema.TbSmsNumberFile)
+        const file = await this.database.builder(repository, qb => {
+            qb.where('t.fileId = :fileId', { fileId })
+            if (isNotEmpty(manager)) {
+                qb.setLock('pessimistic_write')
+            }
+            return qb.getOne()
+        })
+        if (!file) {
+            throw new NotFoundException('号码文件不存在')
+        }
+        return file
+    }
+
     /** 号码文件归属校验：只能操作当前登录客户自己的文件。 */
     public assertCustomerFile(file: Schema.TbSmsNumberFile, userKeyId: number): void {
         if (file.userKeyId !== userKeyId) {
