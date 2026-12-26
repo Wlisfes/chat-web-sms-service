@@ -95,6 +95,13 @@ export class SmsFileResolverResponseDto {
     })
     fileUrl: string
 
+    @ApiProperty({
+        description: '在线预览地址（checkUrl）：由 storage 随 fileUrl 配套返回的 kkFileView 预览入口，与 fileUrl 同时过期',
+        example:
+            'https://chat-web-kkfileview.lisfes.cn/onlinePreview?url=aHR0cHMlM0ElMkYlMkZjaGF0LXdlYi1nYXJhZ2UubGlzZmVzLmNuJTJGd2ViJTJGc21zJTJGc2hlZXQlMkZhLmJpbiUzRlgtQW16LUV4cGlyZXMlM0Q5MDA%3D'
+    })
+    checkUrl: string
+
     @ApiProperty({ description: '临时下载地址过期时间，格式 yyyy-MM-dd HH:mm:ss', example: '2026-12-25 10:15:00' })
     expires: string
 }
@@ -106,6 +113,13 @@ export class SmsUploadFileResponseDto extends SmsFileResponseDto {
         example: 'https://chat-web-garage.lisfes.cn/web/sms/sheet/a.bin?X-Amz-Expires=900'
     })
     fileUrl: string
+
+    @ApiProperty({
+        description: '在线预览地址（checkUrl）：由 storage 随 fileUrl 配套返回的 kkFileView 预览入口，与 fileUrl 同时过期',
+        example:
+            'https://chat-web-kkfileview.lisfes.cn/onlinePreview?url=aHR0cHMlM0ElMkYlMkZjaGF0LXdlYi1nYXJhZ2UubGlzZmVzLmNuJTJGd2ViJTJGc21zJTJGc2hlZXQlMkZhLmJpbiUzRlgtQW16LUV4cGlyZXMlM0Q5MDA%3D'
+    })
+    checkUrl: string
 
     @ApiProperty({ description: '临时下载地址过期时间，格式 yyyy-MM-dd HH:mm:ss', example: '2026-12-25 10:15:00' })
     expires: string
