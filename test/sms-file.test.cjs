@@ -52,6 +52,45 @@ test('号码文件模板按国家方向生成且号码都以该区号开头', as
     assert.throws(() => utils.resolveSmsNumberDirections('000'), Error)
 })
 
+test('号码文件详情只返回业务字段，不透出 storage 预签名内部字段', async () => {
+    const { SmsFileService } = require('../dist/modules/file/file.service')
+    const service = Object.create(SmsFileService.prototype)
+    service.smsFileUtilsService = {
+        resolveCustomerKeyId: value => Number(value.uid),
+        findRequired: async () => ({
+            fileId: 'f-1',
+            fileName: 'numbers.xlsx',
+            fileKey: 'sms/sheet/f-1.xlsx',
+            fileSize: 20480
+        }),
+        assertCustomerFile: () => {}
+    }
+    service.configService = { get: () => 'feign-token' }
+    service.storageClient = {
+        httpBaseStoragePresignDownload: async () => ({
+            url: 'https://garage/web/sms/sheet/f-1.xlsx?X-Amz-Expires=900',
+            checkUrl: 'https://kkfileview/onlinePreview?url=abc',
+            method: 'GET',
+            headers: {},
+            expire: '2026-12-26 16:42:24',
+            bucket: 'web',
+            key: 'sms/sheet/f-1.xlsx',
+            fileId: 'f-1',
+            fileKey: 'sms/sheet/f-1.xlsx'
+        })
+    }
+    const result = await service.httpBaseSmsResolveMineFile({ uid: '10241010' }, { keyId: 1 })
+    assert.deepEqual(result, {
+        fileId: 'f-1',
+        fileName: 'numbers.xlsx',
+        fileSize: 20480,
+        fileKey: 'sms/sheet/f-1.xlsx',
+        fileUrl: 'https://garage/web/sms/sheet/f-1.xlsx?X-Amz-Expires=900',
+        checkUrl: 'https://kkfileview/onlinePreview?url=abc',
+        expires: '2026-12-26 16:42:24'
+    })
+})
+
 test('不是 xlsx 的号码文件记为不可读', async () => {
     const utils = createUtils()
     const parsed = await utils.parseSmsNumberFile(Buffer.from('13800138000\n'))

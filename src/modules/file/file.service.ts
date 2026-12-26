@@ -82,7 +82,7 @@ export class SmsFileService {
         })
     }
 
-    /** 当前登录客户查询自己的号码文件详情，并附带一次新的临时下载地址。地址不落库，过期需重新获取。 */
+    /** 当前登录客户查询自己的号码文件详情，并附带一次新的临时下载地址与在线预览地址。地址不落库，过期需重新获取。 */
     public async httpBaseSmsResolveMineFile(
         principal: AuthPrincipal,
         body: SmsFileDto.ResolverMineSmsFileDto
@@ -90,9 +90,19 @@ export class SmsFileService {
         const userKeyId = this.smsFileUtilsService.resolveCustomerKeyId(principal)
         const fileNode = await this.smsFileUtilsService.findRequired(body.keyId)
         this.smsFileUtilsService.assertCustomerFile(fileNode, userKeyId)
-        return await this.storageClient.httpBaseStoragePresignDownload(resolveFeignServiceAuthorization(this.configService), {
+        const presigned = await this.storageClient.httpBaseStoragePresignDownload(resolveFeignServiceAuthorization(this.configService), {
             key: fileNode.fileKey
         })
+        // 只暴露业务字段：下载预签名响应里的 bucket/key/headers/method 等 storage 内部字段不透出给前端。
+        return {
+            fileId: fileNode.fileId,
+            fileName: fileNode.fileName,
+            fileSize: fileNode.fileSize,
+            fileKey: fileNode.fileKey,
+            fileUrl: presigned.url,
+            checkUrl: presigned.checkUrl ?? '',
+            expires: presigned.expire
+        }
     }
 
     /** 当前登录客户删除自己的号码文件。先删对象存储，再删数据库记录；对象删除失败不留下孤儿记录。 */

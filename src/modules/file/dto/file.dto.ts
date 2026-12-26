@@ -73,8 +73,39 @@ export class DeleteMineSmsFileDto {
     keyId: number
 }
 
-/** 号码文件详情响应：与 storage 下载预签名地址响应（url / checkUrl / expire 等）同一份结构。 */
-export class SmsFileResolverResponseDto extends FeignStorageDto.StoragePresignResponseDto {}
+/** 号码文件详情响应：文件标识、名称、大小、对象键 + 临时下载地址、在线预览地址与过期时间，地址过期后需重新获取。 */
+export class SmsFileResolverResponseDto {
+    @ApiProperty({ description: '号码文件ID，取对象键末尾的 UUID', example: '680b5a6e-6054-42ea-a3f7-e9032630471b' })
+    fileId: string
+
+    @ApiProperty({ description: '号码文件名', example: 'numbers.xlsx' })
+    fileName: string
+
+    @ApiProperty({ description: '文件字节数', example: 20480 })
+    fileSize: number
+
+    @ApiProperty({
+        description: '号码文件对象键：文件内容不进数据库，与任务 file_key 使用同一键',
+        example: 'sms/sheet/20261203/numbers.xlsx'
+    })
+    fileKey: string
+
+    @ApiProperty({
+        description: '临时下载预签名地址，默认 900 秒过期',
+        example: 'https://chat-web-garage.lisfes.cn/web/sms/sheet/a.xlsx?X-Amz-Expires=900'
+    })
+    fileUrl: string
+
+    @ApiProperty({
+        description: '在线预览地址（checkUrl）：由 storage 随 fileUrl 配套返回的 kkFileView 预览入口，与 fileUrl 同时过期',
+        example:
+            'https://chat-web-kkfileview.lisfes.cn/onlinePreview?url=aHR0cHMlM0ElMkYlMkZjaGF0LXdlYi1nYXJhZ2UubGlzZmVzLmNuJTJGd2ViJTJGc21zJTJGc2hlZXQlMkZhLmJpbiUzRlgtQW16LUV4cGlyZXMlM0Q5MDA%3D'
+    })
+    checkUrl: string
+
+    @ApiProperty({ description: '临时下载地址过期时间，格式 yyyy-MM-dd HH:mm:ss', example: '2026-12-25 10:15:00' })
+    expires: string
+}
 
 /** 上传号码文件响应：与 storage 上传对象响应（fileId / fileName / fileKey / fileSize / fileUrl / checkUrl / expire）同一份结构。 */
 export class SmsUploadFileResponseDto extends FeignStorageDto.StorageUploadObjectResponseDto {}
