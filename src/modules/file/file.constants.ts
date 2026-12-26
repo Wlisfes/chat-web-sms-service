@@ -15,6 +15,3 @@ export const SMS_NUMBER_FILE_TEMPLATE_NAME = '号码文件模板-${date}.xlsx'
 
 /** 号码文件内容预览最多返回的行数（含表头）。 */
 export const SMS_NUMBER_FILE_PREVIEW_ROWS = 500
-
-/** 上传后返回的临时下载地址有效期秒数，与 Storage 默认下载签名有效期一致。 */
-export const SMS_NUMBER_FILE_DOWNLOAD_EXPIRES_IN = 900

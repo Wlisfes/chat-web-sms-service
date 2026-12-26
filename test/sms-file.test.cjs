@@ -96,3 +96,88 @@ test('号码文件内容预览返回第一列并标记截断', async () => {
     assert.deepEqual(await utils.readSmsNumberWorkbook(buffer), ['13800138000', '13800138001'])
     assert.equal(await utils.readSmsNumberWorkbookAll(Buffer.from('not xlsx')), undefined)
 })
+
+function createUploadFileService({ uploaded, uploadError } = {}) {
+    const { SmsFileService } = require('../dist/modules/file/file.service')
+    const calls = []
+    const saved = []
+    const manager = {
+        create(_entity, values) {
+            calls.push(['create'])
+            return { keyId: 1, ...values }
+        },
+        async save(file) {
+            calls.push(['save'])
+            saved.push(file)
+            return file
+        }
+    }
+    const repository = {
+        manager: {
+            async transaction(callback) {
+                calls.push(['transaction-start'])
+                try {
+                    const result = await callback(manager)
+                    calls.push(['transaction-commit'])
+                    return result
+                } catch (error) {
+                    calls.push(['transaction-rollback'])
+                    throw error
+                }
+            }
+        }
+    }
+    const principal = { uid: '10241010' }
+    const file = { buffer: Buffer.from('x'), size: 1, mimetype: 'application/vnd.ms-excel' }
+    const utils = {
+        resolveCustomerKeyId: value => Number(value.uid),
+        parseSmsNumberFile: async () => {
+            calls.push(['parse'])
+            return { status: TbSmsNumberFileStatus.VALIDATED, validCount: 1, invalidCount: 0, duplicateCount: 0, totalCount: 1 }
+        }
+    }
+    const configService = { get: () => 'feign-token' }
+    const storageClient = {
+        httpBaseStorageUploadObject: async () => {
+            calls.push(['upload'])
+            if (uploadError) {
+                throw uploadError
+            }
+            return (
+                uploaded ?? {
+                    fileId: 'f-1',
+                    fileName: 'a.xlsx',
+                    fileKey: 'sms/sheet/a.xlsx',
+                    fileSize: 1,
+                    fileUrl: 'https://u',
+                    checkUrl: 'https://c',
+                    expire: '2026-12-26 10:15:00'
+                }
+            )
+        }
+    }
+    const service = Object.create(SmsFileService.prototype)
+    service.repository = repository
+    service.database = {}
+    service.smsFileUtilsService = utils
+    service.configService = configService
+    service.storageClient = storageClient
+    return { service, calls, saved, principal, file }
+}
+
+test('上传号码文件在事务内完成解析、上传与落库', async () => {
+    const { service, calls, principal, file } = createUploadFileService()
+    const result = await service.httpBaseSmsUploadMineFile(principal, file)
+    assert.deepEqual(calls, [['transaction-start'], ['parse'], ['upload'], ['create'], ['save'], ['transaction-commit']])
+    assert.equal(result.fileKey, 'sms/sheet/a.xlsx')
+    assert.equal(result.fileUrl, 'https://u')
+    // 过期时间直接取 storage 上传响应里的 expire，不在本服务再算一遍。
+    assert.equal(result.expire, '2026-12-26 10:15:00')
+})
+
+test('上传号码文件失败时事务回滚且不落库', async () => {
+    const { service, calls, saved, principal, file } = createUploadFileService({ uploadError: new Error('storage down') })
+    await assert.rejects(() => service.httpBaseSmsUploadMineFile(principal, file), /storage down/)
+    assert.deepEqual(calls, [['transaction-start'], ['parse'], ['upload'], ['transaction-rollback']])
+    assert.equal(saved.length, 0)
+})
