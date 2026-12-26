@@ -1,5 +1,11 @@
 # SMS 部署变更记录
 
+## 2026-12-26（更新）：号码文件详情恢复为业务字段结构
+
+- 影响机器：`chat-home-server`。
+- 变更内容：`POST /api/sms/file/mine/resolve`（`httpBaseSmsResolveMineFile`）的响应改回业务字段结构 `fileId、fileName、fileSize、fileKey、fileUrl、checkUrl、expires`，不再原样透出 storage 下载预签名响应里的 `url、expire、bucket、key、headers、method` 等内部字段；`fileUrl` 取预签名 `url`，`expires` 取预签名 `expire`（yyyy-MM-dd HH:mm:ss）。同步更新 `SmsFileResolverResponseDto` 与单元测试（64 项）。
+- 验证命令：`yarn format:check`、`yarn build`、`yarn test` 通过。
+
 ## 2026-12-26（更新）：移除号码文件内容预览接口
 
 - 影响机器：`chat-home-server`。
