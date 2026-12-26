@@ -98,6 +98,7 @@ export class SmsFileService {
                 fileSize: fileNode.fileSize,
                 fileKey: fileNode.fileKey,
                 fileUrl: data.url,
+                checkUrl: data.checkUrl ?? '',
                 expires: moment(data.expiresAt).format('YYYY-MM-DD HH:mm:ss')
             }
         })
@@ -178,6 +179,7 @@ export class SmsFileService {
         return {
             ...saved,
             fileUrl: uploaded.fileUrl,
+            checkUrl: uploaded.checkUrl,
             // storage 上传响应不含过期时间，按下载签名默认有效期推算，格式与详情接口 expires 一致。
             expires: moment(Date.now() + FileConstants.SMS_NUMBER_FILE_DOWNLOAD_EXPIRES_IN * 1000).format('YYYY-MM-DD HH:mm:ss')
         }
