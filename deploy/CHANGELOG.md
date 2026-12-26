@@ -1,5 +1,11 @@
 # SMS 部署变更记录
 
+## 2026-12-26（更新）：号码文件上传改调存储层二进制上传接口
+
+- 影响机器：`chat-home-server`。
+- 变更内容：`httpBaseSmsUploadMineFile` 改为调用 `httpBaseStorageUploadObject`（二进制请求体）上传，由 storage 生成对象键、按内容类型生成文件名、上传 Garage、写 `tb_storage_file` 并返回 `fileId、fileName、fileKey、fileSize、fileUrl、bucket、source`；sms 落库使用返回的 `fileName`、`fileSize`。上传响应 `fileUrlExpiresAt` 更名为 `expires`，格式 `yyyy-MM-dd HH:mm:ss`；文件内容读取改走二进制下载。依赖 `@wlisfes/chat-web-base-schema` 升级至 1.7.63（需先发布共享包并部署 `chat-web-storage-service`）。
+- 验证命令：`yarn test`（61 项）；上传号码文件后响应带 `fileUrl` 与 `expires`，`tb_storage_file` 出现对应记录。
+
 ## 2026-12-25（更新）：上传改由存储层生成键并返回临时下载地址
 
 - 影响机器：`chat-home-server`。

@@ -72,16 +72,31 @@ export class DeleteMineSmsFileDto {
     keyId: number
 }
 
-/** 号码文件详情响应：在落库字段基础上附带当前仍可用的临时下载地址，地址过期后需重新获取。 */
-export class SmsFileResolverResponseDto extends SmsFileResponseDto {
+/** 号码文件详情响应：只返回文件标识、名称、大小、对象键和当前可用的临时下载地址，地址过期后需重新获取。 */
+export class SmsFileResolverResponseDto {
+    @ApiProperty({ description: '号码文件ID，取对象键末尾的 UUID', example: '680b5a6e-6054-42ea-a3f7-e9032630471b' })
+    fileId: string
+
+    @ApiProperty({ description: '号码文件名', example: 'numbers.csv' })
+    fileName: string
+
+    @ApiProperty({ description: '文件字节数', example: 20480 })
+    fileSize: number
+
+    @ApiProperty({
+        description: '号码文件对象键：文件内容不进数据库，与任务 file_key 使用同一键',
+        example: 'sms/sheet/20261203/numbers.csv'
+    })
+    fileKey: string
+
     @ApiProperty({
         description: '临时下载预签名地址，默认 900 秒过期',
         example: 'https://chat-web-garage.lisfes.cn/web/sms/sheet/a.bin?X-Amz-Expires=900'
     })
     fileUrl: string
 
-    @ApiProperty({ description: '临时下载地址过期时间（ISO 8601）', example: '2026-12-25T10:15:00.000Z' })
-    fileUrlExpiresAt: string
+    @ApiProperty({ description: '临时下载地址过期时间，格式 yyyy-MM-dd HH:mm:ss', example: '2026-12-25 10:15:00' })
+    expires: string
 }
 
 /** 上传号码文件响应：在落库字段基础上附带临时下载地址，地址过期后不可访问，不落库。 */
@@ -92,8 +107,8 @@ export class SmsUploadFileResponseDto extends SmsFileResponseDto {
     })
     fileUrl: string
 
-    @ApiProperty({ description: '临时下载地址过期时间（ISO 8601）', example: '2026-12-25T10:15:00.000Z' })
-    fileUrlExpiresAt: string
+    @ApiProperty({ description: '临时下载地址过期时间，格式 yyyy-MM-dd HH:mm:ss', example: '2026-12-25 10:15:00' })
+    expires: string
 }
 
 /** 分页查询号码文件响应：POST /file/mine/column。 */
