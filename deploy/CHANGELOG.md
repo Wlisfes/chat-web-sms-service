@@ -1,5 +1,11 @@
 # SMS 部署变更记录
 
+## 2026-12-26（更新）：移除号码文件内容预览接口
+
+- 影响机器：`chat-home-server`。
+- 变更内容：下线 `POST /api/sms/file/mine/content`（`httpBaseSmsContentMineFile`）接口，移除对应的 controller、service 方法、入参/响应 DTO（`ContentMineSmsFileDto`、`SmsFileContentResponseDto`）与 `SMS_NUMBER_FILE_PREVIEW_ROWS` 常量；客户前端 `chat-web-base-customer` 的 API 封装同步移除。号码文件上传解析仍使用 `readSmsNumberWorkbookAll`，不受影响。
+- 验证命令：`yarn format:check`、`yarn build`、`yarn test`（63 项）通过。
+
 ## 2026-12-26（更新）：号码文件上传改调存储层二进制上传接口
 
 - 影响机器：`chat-home-server`。

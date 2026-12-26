@@ -109,16 +109,4 @@ export class SmsFileController {
     ): Promise<AffectedResponseDataDto> {
         return this.smsFileService.httpBaseSmsDeleteMineFile(principal, body)
     }
-
-    @ApiServiceDecorator(Post('mine/content'), {
-        operation: { summary: '当前登录客户读取自己的号码文件内容预览' },
-        request: { source: 'body', type: SmsFileDto.ContentMineSmsFileDto },
-        response: { type: SmsFileDto.SmsFileContentResponseDto, description: '第一列号码行与总行数' }
-    })
-    public async httpBaseSmsContentMineFile(
-        @CurrentPrincipal() principal: AuthPrincipal,
-        @Body() body: SmsFileDto.ContentMineSmsFileDto
-    ): Promise<SmsFileDto.SmsFileContentResponseDto> {
-        return this.smsFileService.httpBaseSmsContentMineFile(principal, body)
-    }
 }

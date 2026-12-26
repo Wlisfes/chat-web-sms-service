@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common'
+import { Injectable } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { AffectedResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator'
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
@@ -93,30 +93,6 @@ export class SmsFileService {
         return await this.storageClient.httpBaseStoragePresignDownload(resolveFeignServiceAuthorization(this.configService), {
             key: fileNode.fileKey
         })
-    }
-
-    /** 当前登录客户读取自己的号码文件内容，返回第一列前若干行用于预览。文件字节由存储层直取，不经 Base64 中转。 */
-    public async httpBaseSmsContentMineFile(
-        principal: AuthPrincipal,
-        body: SmsFileDto.ContentMineSmsFileDto
-    ): Promise<SmsFileDto.SmsFileContentResponseDto> {
-        const userKeyId = this.smsFileUtilsService.resolveCustomerKeyId(principal)
-        const file = await this.smsFileUtilsService.findRequired(body.keyId)
-        this.smsFileUtilsService.assertCustomerFile(file, userKeyId)
-        const content = await this.storageClient.httpBaseStorageObjectDownload(resolveFeignServiceAuthorization(this.configService), {
-            key: file.fileKey
-        })
-        const rows = await this.smsFileUtilsService.readSmsNumberWorkbookAll(content)
-        if (rows === undefined) {
-            throw new BadRequestException('文件不可读')
-        }
-        const limit = FileConstants.SMS_NUMBER_FILE_PREVIEW_ROWS
-        return {
-            keyId: file.keyId,
-            rows: rows.slice(0, limit).map(row => row.COLUMN_1 ?? ''),
-            total: rows.length,
-            truncated: rows.length > limit
-        }
     }
 
     /** 当前登录客户删除自己的号码文件。先删对象存储，再删数据库记录；对象删除失败不留下孤儿记录。 */
