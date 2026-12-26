@@ -181,12 +181,11 @@ function createUploadFileService({ uploaded, uploadError } = {}) {
     }
     const principal = { uid: '10241010' }
     const file = { buffer: Buffer.from('x'), size: 1, mimetype: 'application/vnd.ms-excel', originalname: '1000条号码文件.xlsx' }
-    const utils = {
-        resolveCustomerKeyId: value => Number(value.uid),
-        parseSmsNumberFile: async () => {
-            calls.push(['parse'])
-            return { status: TbSmsNumberFileStatus.VALIDATED, validCount: 1, invalidCount: 0, duplicateCount: 0, totalCount: 1 }
-        }
+    const utils = Object.create(SmsFileUtilsService.prototype)
+    utils.resolveCustomerKeyId = value => Number(value.uid)
+    utils.parseSmsNumberFile = async () => {
+        calls.push(['parse'])
+        return { status: TbSmsNumberFileStatus.VALIDATED, validCount: 1, invalidCount: 0, duplicateCount: 0, totalCount: 1 }
     }
     const configService = { get: () => 'feign-token' }
     const storageClient = {
@@ -222,12 +221,22 @@ test('上传号码文件在事务内完成解析、上传与落库', async () =>
     const { service, calls, uploadInputs, principal, file } = createUploadFileService()
     const result = await service.httpBaseSmsUploadMineFile(principal, file)
     assert.deepEqual(calls, [['transaction-start'], ['parse'], ['upload'], ['create'], ['save'], ['transaction-commit']])
-    // 原始文件名经 multipart 的 originalname 传给 storage，避免列表只显示 fileId。
+    // 原始文件名经 multipart 的 originalname 传给 storage，并先还原 multer 的 latin1 解码，避免列表只显示 fileId 或中文乱码。
     assert.equal(uploadInputs[0].fileName, '1000条号码文件.xlsx')
     assert.equal(result.fileKey, 'sms/sheet/a.xlsx')
     assert.equal(result.fileUrl, 'https://u')
     // 过期时间直接取 storage 上传响应里的 expire，不在本服务再算一遍。
     assert.equal(result.expire, '2026-12-26 10:15:00')
+})
+
+test('上传号码文件时把 multer 的 latin1 文件名还原成 UTF-8 再传给 storage', async () => {
+    const { service, uploadInputs, principal, file } = createUploadFileService()
+    // busboy/multer 默认把 multipart 的 filename 按 latin1 解码：浏览器发出的 UTF-8 字节会变成 æ²³å·¥äººç¾¤ 这类乱码。
+    const original = '1000河工人群.xlsx'
+    const latin1Name = Buffer.from(original, 'utf8').toString('latin1')
+    assert.notEqual(latin1Name, original)
+    await service.httpBaseSmsUploadMineFile(principal, { ...file, originalname: latin1Name })
+    assert.equal(uploadInputs[0].fileName, original)
 })
 
 test('上传号码文件失败时事务回滚且不落库', async () => {
