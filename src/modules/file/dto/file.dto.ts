@@ -84,27 +84,3 @@ export class SmsFilePageResponseDto extends PageResponseDataDto {
     @ApiProperty({ description: '号码文件列表', type: [SmsFileResponseDto] })
     list: SmsFileResponseDto[]
 }
-
-/** 当前登录客户查询号码文件内容入参：POST /file/mine/content。 */
-export class ContentMineSmsFileDto {
-    @ApiProperty({ description: '号码文件主键', example: 1 })
-    @Type(() => Number)
-    @IsInt({ message: '号码文件主键必须是整数' })
-    @Min(1, { message: '号码文件主键必须大于0' })
-    keyId: number
-}
-
-/** 号码文件内容响应：POST /file/mine/content。返回第一列号码行（含表头）与总行数，供前端预览前若干行。 */
-export class SmsFileContentResponseDto {
-    @ApiProperty({ description: '号码文件主键', example: 1 })
-    keyId: number
-
-    @ApiProperty({ description: '第一列各行文本，第一行为表头', type: [String], example: ['号码', '13800138000'] })
-    rows: string[]
-
-    @ApiProperty({ description: '文件实际总行数（含表头），可能大于返回的 rows 长度', example: 1001 })
-    total: number
-
-    @ApiProperty({ description: '是否只返回了前若干行', example: true })
-    truncated: boolean
-}
