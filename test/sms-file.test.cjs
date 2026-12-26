@@ -152,6 +152,7 @@ function createUploadFileService({ uploaded, uploadError } = {}) {
     const { SmsFileService } = require('../dist/modules/file/file.service')
     const calls = []
     const saved = []
+    const uploadInputs = []
     const manager = {
         create(_entity, values) {
             calls.push(['create'])
@@ -179,7 +180,7 @@ function createUploadFileService({ uploaded, uploadError } = {}) {
         }
     }
     const principal = { uid: '10241010' }
-    const file = { buffer: Buffer.from('x'), size: 1, mimetype: 'application/vnd.ms-excel' }
+    const file = { buffer: Buffer.from('x'), size: 1, mimetype: 'application/vnd.ms-excel', originalname: '1000条号码文件.xlsx' }
     const utils = {
         resolveCustomerKeyId: value => Number(value.uid),
         parseSmsNumberFile: async () => {
@@ -189,8 +190,9 @@ function createUploadFileService({ uploaded, uploadError } = {}) {
     }
     const configService = { get: () => 'feign-token' }
     const storageClient = {
-        httpBaseStorageUploadObject: async () => {
+        httpBaseStorageUploadObject: async (_authorization, input) => {
             calls.push(['upload'])
+            uploadInputs.push(input)
             if (uploadError) {
                 throw uploadError
             }
@@ -213,13 +215,15 @@ function createUploadFileService({ uploaded, uploadError } = {}) {
     service.smsFileUtilsService = utils
     service.configService = configService
     service.storageClient = storageClient
-    return { service, calls, saved, principal, file }
+    return { service, calls, saved, uploadInputs, principal, file }
 }
 
 test('上传号码文件在事务内完成解析、上传与落库', async () => {
-    const { service, calls, principal, file } = createUploadFileService()
+    const { service, calls, uploadInputs, principal, file } = createUploadFileService()
     const result = await service.httpBaseSmsUploadMineFile(principal, file)
     assert.deepEqual(calls, [['transaction-start'], ['parse'], ['upload'], ['create'], ['save'], ['transaction-commit']])
+    // 原始文件名经 multipart 的 originalname 传给 storage，避免列表只显示 fileId。
+    assert.equal(uploadInputs[0].fileName, '1000条号码文件.xlsx')
     assert.equal(result.fileKey, 'sms/sheet/a.xlsx')
     assert.equal(result.fileUrl, 'https://u')
     // 过期时间直接取 storage 上传响应里的 expire，不在本服务再算一遍。
