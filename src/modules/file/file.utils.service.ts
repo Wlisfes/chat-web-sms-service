@@ -165,11 +165,15 @@ export class SmsFileUtilsService {
         return name.slice(0, 255)
     }
 
-    /** multipart 文件名没有 charset 时按 latin1 字节还原 UTF-8。已经是合法中文名时保持原样。 */
+    /** multipart 文件名没有 charset 时按 latin1 字节还原 UTF-8。已经是合法中文名或不是 UTF-8 字节时保持原样。 */
     private decodeSmsNumberFileName(value: string | undefined): string {
         const name = value ?? ''
         const decoded = Buffer.from(name, 'latin1').toString('utf8')
         if (decoded.includes('\uFFFD')) {
+            return name
+        }
+        // 只还原 latin1 误解码：合法中文名（如「1000条号码文件」）经 latin1 截断后会被解成错误的汉字，必须以原样为准。
+        if (/[^\u0000-\u00ff]/.test(name)) {
             return name
         }
         return decoded
