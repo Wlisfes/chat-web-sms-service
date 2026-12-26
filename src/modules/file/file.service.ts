@@ -114,7 +114,7 @@ export class SmsFileService {
         const content = await this.storageClient.httpBaseStorageObjectDownload(resolveFeignServiceAuthorization(this.configService), {
             key: file.fileKey
         })
-        const rows = await this.smsFileUtilsService.readSmsNumberWorkbookAll(Buffer.from(content.contentBase64, 'base64'))
+        const rows = await this.smsFileUtilsService.readSmsNumberWorkbookAll(content)
         if (rows === undefined) {
             throw new BadRequestException('文件不可读')
         }
@@ -150,43 +150,36 @@ export class SmsFileService {
         file: SmsUploadedNumberFile
     ): Promise<SmsFileDto.SmsUploadFileResponseDto> {
         const userKeyId = this.smsFileUtilsService.resolveCustomerKeyId(principal)
-        const fileName = this.smsFileUtilsService.normalizeSmsNumberFileName(file?.originalname)
         const parsed = await this.smsFileUtilsService.parseSmsNumberFile(file?.buffer ?? Buffer.alloc(0))
-        // 统一走 base-schema 封装的预签名直传：存储层生成对象键、直传 Garage 并签临时下载地址。
-        const uploaded = await this.storageClient.uploadStorageBuffer(resolveFeignServiceAuthorization(this.configService), {
-            directory: FileConstants.SMS_NUMBER_FILE_KEY_PREFIX,
+        // 统一走共享包声明的二进制上传接口：storage 负责生成对象键与文件信息、上传 Garage、落文件表并签发临下载地址。
+        const uploaded = await this.storageClient.httpBaseStorageUploadObject(resolveFeignServiceAuthorization(this.configService), {
+            folder: FileConstants.SMS_NUMBER_FILE_KEY_PREFIX,
             buffer: file.buffer,
-            contentType: file.mimetype
+            contentType: file.mimetype,
+            source: FileConstants.SMS_FILE_SOURCE,
+            createBy: principal.uid
         })
-        try {
-            const newFile = this.repository.create({
-                userKeyId,
-                fileId: uploaded.id,
-                fileName,
-                fileKey: uploaded.key,
-                fileSize: file.size,
-                status: parsed.status,
-                validCount: parsed.validCount,
-                invalidCount: parsed.invalidCount,
-                duplicateCount: parsed.duplicateCount,
-                totalCount: parsed.totalCount,
-                errorMessage: parsed.errorMessage,
-                createBy: principal.uid,
-                modifyBy: principal.uid
-            })
-            const saved = await this.repository.save(newFile)
-            return {
-                ...saved,
-                fileUrl: uploaded.fileUrl,
-                fileUrlExpiresAt: uploaded.fileUrlExpiresAt
-            }
-        } catch (error) {
-            await this.storageClient
-                .httpBaseStorageObjectDelete(resolveFeignServiceAuthorization(this.configService), {
-                    key: uploaded.key
-                })
-                .catch(() => undefined)
-            throw error
+        const newFile = this.repository.create({
+            userKeyId,
+            fileId: uploaded.fileId,
+            fileName: uploaded.fileName ?? '',
+            fileKey: uploaded.fileKey,
+            fileSize: uploaded.fileSize ?? file.size,
+            status: parsed.status,
+            validCount: parsed.validCount,
+            invalidCount: parsed.invalidCount,
+            duplicateCount: parsed.duplicateCount,
+            totalCount: parsed.totalCount,
+            errorMessage: parsed.errorMessage,
+            createBy: principal.uid,
+            modifyBy: principal.uid
+        })
+        const saved = await this.repository.save(newFile)
+        return {
+            ...saved,
+            fileUrl: uploaded.fileUrl,
+            // storage 上传响应不含过期时间，按下载签名默认有效期推算，格式与详情接口 expires 一致。
+            expires: moment(Date.now() + FileConstants.SMS_NUMBER_FILE_DOWNLOAD_EXPIRES_IN * 1000).format('YYYY-MM-DD HH:mm:ss')
         }
     }
 }

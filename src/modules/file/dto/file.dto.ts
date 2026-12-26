@@ -107,8 +107,8 @@ export class SmsUploadFileResponseDto extends SmsFileResponseDto {
     })
     fileUrl: string
 
-    @ApiProperty({ description: '临时下载地址过期时间（ISO 8601）', example: '2026-12-25T10:15:00.000Z' })
-    fileUrlExpiresAt: string
+    @ApiProperty({ description: '临时下载地址过期时间，格式 yyyy-MM-dd HH:mm:ss', example: '2026-12-25 10:15:00' })
+    expires: string
 }
 
 /** 分页查询号码文件响应：POST /file/mine/column。 */
