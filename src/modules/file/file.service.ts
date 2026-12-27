@@ -20,13 +20,6 @@ export class SmsFileService {
         private readonly storageClient: FeignClientStorageManager
     ) {}
 
-    /** 号码文件静态枚举。 */
-    public async httpBaseSmsFileEnums(): Promise<SmsFileDto.SmsFileEnumsResponseDto> {
-        return {
-            statusOptions: Schema.TbSmsNumberFileStatusDefinition.options
-        }
-    }
-
     /** 生成号码文件模板。按入参行数用 faker 写号码，不传时按 0 生成空模板。传入国家方向时只生成该方向号码。内容由服务端用 exceljs 写成 xlsx，不读本地文件。 */
     public async httpBaseSmsDownloadMineFileTemplate(query: SmsFileDto.DownloadMineSmsFileTemplateDto): Promise<Buffer> {
         return this.smsFileUtilsService.buildSmsNumberFileTemplate(query.count ?? 0, query.code)

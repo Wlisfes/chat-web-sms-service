@@ -1,15 +1,9 @@
 import { ApiProperty, OmitType, PartialType, PickType, IntersectionType } from '@nestjs/swagger'
-import { EnumsResponseDto, PageResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator'
+import { PageResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator'
 import { IsInt, IsOptional, Min } from 'class-validator'
 import { Type } from 'class-transformer'
 import { PageDto, VagueDto } from '@wlisfes/chat-web-base-schema/utils'
 import * as Schema from '@wlisfes/chat-web-base-schema'
-
-/** 获取短信模板静态枚举响应：GET /template/enums。 */
-export class SmsTemplateEnumsResponseDto extends EnumsResponseDto({
-    typeOptions: { description: '短信类型选项', example: Schema.TbSmsAppTypeDefinition.options },
-    auditOptions: { description: '短信模板审核状态选项', example: Schema.TbSmsTemplateAuditDefinition.options }
-}) {}
 
 /** 当前登录客户新增短信模板入参：POST /template/mine/create。客户主键从网关身份解析。 */
 export class CreateMineSmsTemplateDto extends PickType(Schema.TbSmsTemplateDto, [

@@ -203,13 +203,21 @@ test('登录账号缺少工号时拒绝创建短信应用', async () => {
     await assert.rejects(() => service.httpBaseSmsCreateApp({ uid: '30001', number: '' }, { userKeyId: 5181000, type: 'SOTP' }), /工号/)
 })
 
-test('短信应用静态枚举返回 Schema 中的类型和状态选项', async () => {
+test('短信相关通用静态枚举聚合返回所有短信模块的 Schema 选项', async () => {
     const Schema = require('@wlisfes/chat-web-base-schema')
     const { service } = createSmsAppTestContext()
     const result = await service.httpBaseSmsAppEnums()
     assert.deepEqual(result, {
         typeOptions: Schema.TbSmsAppTypeDefinition.options,
-        statusOptions: Schema.TbSmsAppStatusDefinition.options
+        statusOptions: Schema.TbSmsAppStatusDefinition.options,
+        fileStatusOptions: Schema.TbSmsNumberFileStatusDefinition.options,
+        templateAuditOptions: Schema.TbSmsTemplateAuditDefinition.options,
+        taskStatusOptions: Schema.TbSmsTaskStatusDefinition.options,
+        taskSourceOptions: Schema.TbSmsTaskSourceDefinition.options,
+        quoteStatusOptions: Schema.TbSmsQuoteStatusDefinition.options,
+        quoteDraftStatusOptions: Schema.TbSmsQuoteDraftStatusDefinition.options,
+        quoteDraftChangeStatusOptions: Schema.TbSmsQuoteDraftChangeStatusDefinition.options,
+        quoteDraftSourceOptions: Schema.TbSmsQuoteDraftSourceDefinition.options
     })
 })
 

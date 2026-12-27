@@ -23,15 +23,6 @@ export class SmsTaskService {
         private readonly configService: ConfigService
     ) {}
 
-    /** 短信任务静态枚举。 */
-    public async httpBaseSmsTaskEnums(): Promise<SmsTaskDto.SmsTaskEnumsResponseDto> {
-        return {
-            statusOptions: Schema.TbSmsTaskStatusDefinition.options,
-            sourceOptions: Schema.TbSmsTaskSourceDefinition.options,
-            typeOptions: Schema.TbSmsAppTypeDefinition.options
-        }
-    }
-
     /** 新增短信任务。类型和客户、应用快照取自当前数据，不信任调用方传入。 */
     public async httpBaseSmsCreateTask(
         principal: AuthPrincipal,

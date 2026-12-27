@@ -5,10 +5,21 @@ import { Type } from 'class-transformer'
 import { PageDto, VagueDto } from '@wlisfes/chat-web-base-schema/utils'
 import * as Schema from '@wlisfes/chat-web-base-schema'
 
-/** 获取客户短信应用静态枚举响应：GET /app/enums。 */
+/** 获取短信相关通用静态枚举响应：GET /app/enums。聚合所有短信模块的静态枚举选项。 */
 export class SmsAppEnumsResponseDto extends EnumsResponseDto({
     typeOptions: { description: '短信应用类型选项', example: Schema.TbSmsAppTypeDefinition.options },
-    statusOptions: { description: '短信应用状态选项', example: Schema.TbSmsAppStatusDefinition.options }
+    statusOptions: { description: '短信应用状态选项', example: Schema.TbSmsAppStatusDefinition.options },
+    fileStatusOptions: { description: '号码文件状态选项', example: Schema.TbSmsNumberFileStatusDefinition.options },
+    templateAuditOptions: { description: '短信模板审核状态选项', example: Schema.TbSmsTemplateAuditDefinition.options },
+    taskStatusOptions: { description: '短信任务状态选项', example: Schema.TbSmsTaskStatusDefinition.options },
+    taskSourceOptions: { description: '短信任务来源选项', example: Schema.TbSmsTaskSourceDefinition.options },
+    quoteStatusOptions: { description: '短信报价状态选项', example: Schema.TbSmsQuoteStatusDefinition.options },
+    quoteDraftStatusOptions: { description: '短信报价草稿状态选项', example: Schema.TbSmsQuoteDraftStatusDefinition.options },
+    quoteDraftChangeStatusOptions: {
+        description: '短信报价草稿变更状态选项',
+        example: Schema.TbSmsQuoteDraftChangeStatusDefinition.options
+    },
+    quoteDraftSourceOptions: { description: '短信报价草稿来源选项', example: Schema.TbSmsQuoteDraftSourceDefinition.options }
 }) {}
 
 /** 新增客户短信应用入参：POST /app/create。 */

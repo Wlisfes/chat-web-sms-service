@@ -39,14 +39,6 @@ export class SmsFileController {
         response.send(buffer)
     }
 
-    @ApiServiceDecorator(Get('enums'), {
-        operation: { summary: '获取号码文件静态枚举' },
-        response: { type: SmsFileDto.SmsFileEnumsResponseDto, description: '号码文件静态枚举' }
-    })
-    public async httpBaseSmsFileEnums(): Promise<SmsFileDto.SmsFileEnumsResponseDto> {
-        return this.smsFileService.httpBaseSmsFileEnums()
-    }
-
     @ApiServiceDecorator(Post('mine/column'), {
         operation: { summary: '当前登录客户分页查询自己的号码文件' },
         request: { source: 'body', type: SmsFileDto.ListMineSmsFileDto },
