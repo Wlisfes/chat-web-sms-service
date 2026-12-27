@@ -1,4 +1,4 @@
-import { Body, Get, Post } from '@nestjs/common'
+import { Body, Post } from '@nestjs/common'
 import { AffectedResponseDataDto, ApiServiceDecorator, ApifoxController } from '@wlisfes/chat-web-base-schema/decorator'
 import { CurrentPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
@@ -8,14 +8,6 @@ import * as SmsTaskDto from '@/modules/task/dto/task.dto'
 @ApifoxController('短信服务-短信任务', 'task', { bearerAuth: true })
 export class SmsTaskController {
     constructor(private readonly smsTaskService: SmsTaskService) {}
-
-    @ApiServiceDecorator(Get('enums'), {
-        operation: { summary: '获取短信任务静态枚举' },
-        response: { type: SmsTaskDto.SmsTaskEnumsResponseDto, description: '短信任务静态枚举' }
-    })
-    public async httpBaseSmsTaskEnums(): Promise<SmsTaskDto.SmsTaskEnumsResponseDto> {
-        return this.smsTaskService.httpBaseSmsTaskEnums()
-    }
 
     @ApiServiceDecorator(Post('create'), {
         operation: { summary: '新增短信任务' },

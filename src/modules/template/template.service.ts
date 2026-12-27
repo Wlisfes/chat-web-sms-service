@@ -17,14 +17,6 @@ export class SmsTemplateService {
         private readonly smsTemplateUtilsService: SmsTemplateUtilsService
     ) {}
 
-    /** 短信模板静态枚举。 */
-    public async httpBaseSmsTemplateEnums(): Promise<SmsTemplateDto.SmsTemplateEnumsResponseDto> {
-        return {
-            typeOptions: Schema.TbSmsAppTypeDefinition.options,
-            auditOptions: Schema.TbSmsTemplateAuditDefinition.options
-        }
-    }
-
     /** 当前登录客户新增短信模板。类型跟随应用，新建后进入待审核。 */
     public async httpBaseSmsCreateMineTemplate(
         principal: AuthPrincipal,

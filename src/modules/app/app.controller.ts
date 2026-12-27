@@ -11,8 +11,8 @@ export class SmsAppController {
     constructor(private readonly smsAppService: SmsAppService) {}
 
     @ApiServiceDecorator(Get('enums'), {
-        operation: { summary: '获取客户短信应用静态枚举' },
-        response: { type: SmsAppDto.SmsAppEnumsResponseDto, description: '短信应用静态枚举' }
+        operation: { summary: '获取短信相关通用静态枚举' },
+        response: { type: SmsAppDto.SmsAppEnumsResponseDto, description: '短信相关通用静态枚举' }
     })
     public async httpBaseSmsAppEnums(): Promise<SmsAppDto.SmsAppEnumsResponseDto> {
         return this.smsAppService.httpBaseSmsAppEnums()

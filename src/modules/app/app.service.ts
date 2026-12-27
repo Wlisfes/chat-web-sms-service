@@ -20,11 +20,19 @@ export class SmsAppService {
         private readonly configService: ConfigService
     ) {}
 
-    /**客户短信应用静态枚举。*/
+    /**短信相关通用静态枚举（聚合所有短信模块）。**/
     public async httpBaseSmsAppEnums(): Promise<SmsAppDto.SmsAppEnumsResponseDto> {
         return {
             typeOptions: Schema.TbSmsAppTypeDefinition.options,
-            statusOptions: Schema.TbSmsAppStatusDefinition.options
+            statusOptions: Schema.TbSmsAppStatusDefinition.options,
+            fileStatusOptions: Schema.TbSmsNumberFileStatusDefinition.options,
+            templateAuditOptions: Schema.TbSmsTemplateAuditDefinition.options,
+            taskStatusOptions: Schema.TbSmsTaskStatusDefinition.options,
+            taskSourceOptions: Schema.TbSmsTaskSourceDefinition.options,
+            quoteStatusOptions: Schema.TbSmsQuoteStatusDefinition.options,
+            quoteDraftStatusOptions: Schema.TbSmsQuoteDraftStatusDefinition.options,
+            quoteDraftChangeStatusOptions: Schema.TbSmsQuoteDraftChangeStatusDefinition.options,
+            quoteDraftSourceOptions: Schema.TbSmsQuoteDraftSourceDefinition.options
         }
     }
 

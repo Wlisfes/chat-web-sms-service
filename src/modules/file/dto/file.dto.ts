@@ -1,7 +1,7 @@
 import { ApiProperty, IntersectionType, PartialType, PickType } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
 import { IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator'
-import { EnumsResponseDto, PageResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator'
+import { PageResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator'
 import { PageDto, VagueDto } from '@wlisfes/chat-web-base-schema/utils'
 import * as FeignStorageDto from '@wlisfes/chat-web-base-schema/feign'
 import * as Schema from '@wlisfes/chat-web-base-schema'
@@ -23,11 +23,6 @@ export class DownloadMineSmsFileTemplateDto {
     @Matches(/^[1-9]\d{0,3}$/, { message: '国家方向必须是1到4位数字' })
     code?: string
 }
-
-/** 获取号码文件静态枚举响应：GET /file/enums。 */
-export class SmsFileEnumsResponseDto extends EnumsResponseDto({
-    statusOptions: { description: '号码文件状态选项', example: Schema.TbSmsNumberFileStatusDefinition.options }
-}) {}
 
 /** 当前登录客户分页查询号码文件入参：POST /file/mine/column。vague 模糊匹配文件名。 */
 export class ListMineSmsFileDto extends IntersectionType(

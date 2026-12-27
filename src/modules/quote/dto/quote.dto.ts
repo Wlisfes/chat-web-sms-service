@@ -1,18 +1,10 @@
 import { ApiProperty, IntersectionType, PartialType, PickType } from '@nestjs/swagger'
 import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsEnum, IsInt, IsNotEmpty, IsNumber } from 'class-validator'
 import { IsOptional, IsString, IsUUID, MaxLength, Matches, Min } from 'class-validator'
-import { EnumsResponseDto, PageResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator'
+import { PageResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator'
 import { PageDto } from '@wlisfes/chat-web-base-schema/utils'
 import { Type } from 'class-transformer'
 import * as Schema from '@wlisfes/chat-web-base-schema'
-
-/** 获取短信报价静态枚举响应：GET /quote/enums。 */
-export class SmsQuoteEnumsResponseDto extends EnumsResponseDto({
-    changeStatusOptions: { description: '报价变更状态选项', example: Schema.TbSmsQuoteDraftChangeStatusDefinition.options },
-    draftStatusOptions: { description: '报价草稿状态选项', example: Schema.TbSmsQuoteDraftStatusDefinition.options },
-    sourceOptions: { description: '报价来源选项', example: Schema.TbSmsQuoteDraftSourceDefinition.options },
-    statusOptions: { description: '短信报价状态选项', example: Schema.TbSmsQuoteStatusDefinition.options }
-}) {}
 
 /** 初始化短信报价草稿批次入参：POST /quote/draft/init。 */
 export class InitSmsQuoteDraftDto {

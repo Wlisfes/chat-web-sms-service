@@ -1,16 +1,9 @@
 import { ApiProperty, IntersectionType, PartialType, PickType } from '@nestjs/swagger'
-import { EnumsResponseDto, PageResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator'
+import { PageResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator'
 import { IsInt, Min } from 'class-validator'
 import { Type } from 'class-transformer'
 import { PageDto } from '@wlisfes/chat-web-base-schema/utils'
 import * as Schema from '@wlisfes/chat-web-base-schema'
-
-/** 获取短信任务静态枚举响应：GET /task/enums。 */
-export class SmsTaskEnumsResponseDto extends EnumsResponseDto({
-    statusOptions: { description: '短信任务状态选项', example: Schema.TbSmsTaskStatusDefinition.options },
-    sourceOptions: { description: '短信任务来源选项', example: Schema.TbSmsTaskSourceDefinition.options },
-    typeOptions: { description: '短信类型选项', example: Schema.TbSmsAppTypeDefinition.options }
-}) {}
 
 /** 新增短信任务入参：POST /task/create。客户、应用快照和类型由服务端写入。 */
 export class CreateSmsTaskDto extends IntersectionType(
