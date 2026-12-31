@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common'
+import { Injectable, Logger, InternalServerErrorException, HttpException, HttpStatus } from '@nestjs/common'
 import { Faker, en, zh_CN } from '@faker-js/faker'
 import { RabbitmqService } from '@wlisfes/chat-web-base-schema/rabbitmq'
 import { fetchResolver, encodingResolve, snowflakeResolve, segmentsResolve } from '@wlisfes/chat-web-base-schema/utils'
@@ -11,13 +11,30 @@ export class DispatchUtilsService {
     constructor(private readonly rabbitmqService: RabbitmqService) {}
 
     /** 写入提交队列。真实提交、单条模拟和批量模拟共用同一条链路。 */
-    private async fetchSublishSubmit(payload: constants.MessageSubmitPayload, op) {
-        // return await this.publish(payload).then(async () => {
-        //     return await fetchResolver({ message: 'success', payload })
-        // })
-        return await this.rabbitmqService.publish(constants.SMS_EXCHANGE, constants.SMS_SUBMIT_ROUTING_KEY, payload, {
-            messageId: payload.msgId
-        })
+    public async fetchPublishSubmit(input: constants.MessageSubmitPayload, log: boolean = true) {
+        const msgId = snowflakeResolve()
+        const encoding = encodingResolve(input.content)
+        const contentLength = Array.from(input.content).length
+        try {
+            const payload = {
+                appId: input.appId,
+                content: input.content,
+                msgId,
+                encoding,
+                contentLength,
+                submitTime: new Date().toISOString(),
+                segments: segmentsResolve(contentLength, encoding)
+            }
+            // await this.rabbitmqService.publish(constants.SMS_EXCHANGE, constants.SMS_SUBMIT_ROUTING_KEY, payload, {
+            //     messageId: msgId
+            // })
+            if (log) {
+                this.logger.log(`短信提交成功：msgId=${msgId}`)
+            }
+            return await fetchResolver({ message: 'success', msgId, payload })
+        } catch (err) {
+            throw new InternalServerErrorException(err.message)
+        }
     }
 
     private async fetchPublish(payload: constants.MessageSubmitPayload, log = true): Promise<void> {

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { Faker, en, zh_CN } from '@faker-js/faker'
 import { RabbitmqService } from '@wlisfes/chat-web-base-schema/rabbitmq'
+import { DispatchUtilsService } from '@/modules/dispatch/dispatch.utils.service'
 import { fetchResolver, encodingResolve, snowflakeResolve, segmentsResolve } from '@wlisfes/chat-web-base-schema/utils'
 import * as constants from '@/modules/dispatch/dispatch.constants'
 import * as DispatchDto from '@/modules/dispatch/dto/dispatch.dto'
@@ -10,11 +11,14 @@ export class DispatchService {
     private readonly logger = new Logger(DispatchService.name)
     private readonly faker = new Faker({ locale: [zh_CN, en] })
 
-    constructor(private readonly rabbitmqService: RabbitmqService) {}
+    constructor(
+        private readonly rabbitmqService: RabbitmqService,
+        private readonly dispatchUtilsService: DispatchUtilsService
+    ) {}
 
     /** 生成一条模拟短信并投入提交队列，用于联调选路，不代表客户真实发送。 */
     public async fetchBaseSubmitSimulate() {
-        return await this.publishSubmit(this.createSimulatePayload())
+        return await this.dispatchUtilsService.fetchPublishSubmit(this.createSimulatePayload())
     }
 
     /**
