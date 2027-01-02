@@ -18,7 +18,7 @@ export class DispatchService {
 
     /** 生成一条模拟短信并投入提交队列，用于联调选路，不代表客户真实发送。 */
     public async fetchBaseSubmitSimulate() {
-        return await this.dispatchUtilsService.fetchPublishSubmit(this.createSimulatePayload())
+        return await this.publishSubmit(this.createSimulatePayload())
     }
 
     /**
