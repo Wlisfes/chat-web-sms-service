@@ -31,7 +31,6 @@ export class SmsTemplateService {
             const manager = queryRunner.manager
             const template = manager.create(Schema.TbSmsTemplate, {
                 userKeyId,
-                templateId: await this.smsTemplateUtilsService.generateTemplateId(manager),
                 templateName: body.templateName.trim(),
                 type: body.type,
                 audit: Schema.TbSmsTemplateAudit.PENDING,
@@ -107,10 +106,7 @@ export class SmsTemplateService {
             qb.andWhere('t.userKeyId = :userKeyId', { userKeyId })
             const vague = fetchVagueKeyword(body.vague)
             if (isNotEmpty(vague)) {
-                qb.andWhere('(t.templateName LIKE :vague OR t.templateId LIKE :vague)', { vague: `%${vague}%` })
-            }
-            if (isNotEmpty(body.templateId?.trim())) {
-                qb.andWhere('t.templateId LIKE :templateId', { templateId: `%${body.templateId.trim()}%` })
+                qb.andWhere('t.templateName LIKE :vague', { vague: `%${vague}%` })
             }
             if (isNotEmpty(body.templateName?.trim())) {
                 qb.andWhere('t.templateName LIKE :templateName', { templateName: `%${body.templateName.trim()}%` })
