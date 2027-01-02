@@ -32,7 +32,7 @@ export class ListMineSmsFileDto extends IntersectionType(
 ) {}
 
 /** 当前登录客户查询号码文件下拉入参：POST /file/mine/select。客户主键从网关身份解析，不接收 userKeyId。 */
-export class SelectMineSmsFileDto extends PartialType(PickType(Schema.TbSmsNumberFileDto, ['status'] as const)) {}
+export class SelectMineSmsFileDto {}
 
 /** 号码文件下拉响应：POST /file/mine/select。不返回对象键和错误原因。 */
 export class SmsFileSelectResponseDto extends PickType(Schema.TbSmsNumberFileDto, [

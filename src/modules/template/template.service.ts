@@ -3,7 +3,6 @@ import { AffectedResponseDataDto } from '@wlisfes/chat-web-base-schema/decorator
 import { type AuthPrincipal } from '@wlisfes/chat-web-base-schema/auth'
 import { DataBaseService, InjectRepository, Repository } from '@wlisfes/chat-web-base-schema/database'
 import { fetchVagueKeyword, isNotEmpty, PageResult } from '@wlisfes/chat-web-base-schema/utils'
-import { SmsAppUtilsService } from '@/modules/app/app.utils.service'
 import { SmsTemplateUtilsService } from '@/modules/template/template.utils.service'
 import * as SmsTemplateDto from '@/modules/template/dto/template.dto'
 import * as Schema from '@wlisfes/chat-web-base-schema'
@@ -13,18 +12,15 @@ export class SmsTemplateService {
     constructor(
         @InjectRepository(Schema.TbSmsTemplate) private readonly repository: Repository<Schema.TbSmsTemplate>,
         private readonly database: DataBaseService,
-        private readonly smsAppUtilsService: SmsAppUtilsService,
         private readonly smsTemplateUtilsService: SmsTemplateUtilsService
     ) {}
 
-    /** 当前登录客户新增短信模板。类型跟随应用，新建后进入待审核。 */
+    /** 当前登录客户新增短信模板。模板类型由入参写入，新建后进入待审核。 */
     public async httpBaseSmsCreateMineTemplate(
         principal: AuthPrincipal,
         body: SmsTemplateDto.CreateMineSmsTemplateDto
     ): Promise<SmsTemplateDto.SmsTemplateResponseDto> {
         const userKeyId = this.smsTemplateUtilsService.resolveCustomerKeyId(principal)
-        const app = await this.smsAppUtilsService.findRequired(body.appKeyId)
-        this.smsTemplateUtilsService.assertCustomerApp(app, userKeyId)
         const queryRunner = await this.database.transaction()
         let lockAcquired = false
         try {
@@ -35,12 +31,11 @@ export class SmsTemplateService {
             const manager = queryRunner.manager
             const template = manager.create(Schema.TbSmsTemplate, {
                 userKeyId,
-                appKeyId: app.keyId,
                 templateId: await this.smsTemplateUtilsService.generateTemplateId(manager),
                 templateName: body.templateName.trim(),
-                type: app.type,
+                type: body.type,
                 audit: Schema.TbSmsTemplateAudit.PENDING,
-                content: body.content,
+                textContent: body.textContent,
                 htmlContent: body.htmlContent,
                 createBy: principal.uid,
                 modifyBy: principal.uid
@@ -81,7 +76,7 @@ export class SmsTemplateService {
             }
             manager.merge(Schema.TbSmsTemplate, template, {
                 templateName: body.templateName.trim(),
-                content: body.content,
+                textContent: body.textContent,
                 htmlContent: body.htmlContent,
                 audit: Schema.TbSmsTemplateAudit.PENDING,
                 rejectReason: null,
@@ -102,17 +97,14 @@ export class SmsTemplateService {
         return template
     }
 
-    /** 当前登录客户分页查询自己的短信模板；所属应用通过短信应用 Feign 还原为 appKeyIdOptions。 */
+    /** 当前登录客户分页查询自己的短信模板。 */
     public async httpBaseSmsColumnMineTemplate(
         principal: AuthPrincipal,
         body: SmsTemplateDto.ListMineSmsTemplateDto
-    ): Promise<PageResult<SmsTemplateDto.SmsTemplateColumnResponseDto>> {
+    ): Promise<PageResult<SmsTemplateDto.SmsTemplateResponseDto>> {
         const userKeyId = this.smsTemplateUtilsService.resolveCustomerKeyId(principal)
         return this.database.builder(this.repository, async qb => {
             qb.andWhere('t.userKeyId = :userKeyId', { userKeyId })
-            if (isNotEmpty(body.appKeyId)) {
-                qb.andWhere('t.appKeyId = :appKeyId', { appKeyId: body.appKeyId })
-            }
             const vague = fetchVagueKeyword(body.vague)
             if (isNotEmpty(vague)) {
                 qb.andWhere('(t.templateName LIKE :vague OR t.templateId LIKE :vague)', { vague: `%${vague}%` })
@@ -132,24 +124,17 @@ export class SmsTemplateService {
             qb.orderBy('t.createTime', 'DESC')
             qb.skip((body.page - 1) * body.size)
             qb.take(body.size)
-            return await qb.getManyAndCount().then(async ([list, total]) => {
-                await this.smsTemplateUtilsService.appendAppOptions(list, ['appKeyId'], ['keyId', 'appId', 'appName'])
+            return await qb.getManyAndCount().then(([list, total]) => {
                 return { page: body.page, size: body.size, total, list }
             })
         })
     }
 
     /** 当前登录客户查询已通过审核的模板，供发送页选择。 */
-    public async httpBaseSmsSelectMineTemplate(
-        principal: AuthPrincipal,
-        body: SmsTemplateDto.SelectMineSmsTemplateDto
-    ): Promise<SmsTemplateDto.SmsTemplateResponseDto[]> {
+    public async httpBaseSmsSelectMineTemplate(principal: AuthPrincipal): Promise<SmsTemplateDto.SmsTemplateResponseDto[]> {
         const userKeyId = this.smsTemplateUtilsService.resolveCustomerKeyId(principal)
         return this.database.builder(this.repository, async qb => {
             qb.andWhere('t.userKeyId = :userKeyId AND t.audit = :audit', { userKeyId, audit: Schema.TbSmsTemplateAudit.PASSED })
-            if (isNotEmpty(body.appKeyId)) {
-                qb.andWhere('t.appKeyId = :appKeyId', { appKeyId: body.appKeyId })
-            }
             return qb.orderBy('t.createTime', 'DESC').getMany()
         })
     }

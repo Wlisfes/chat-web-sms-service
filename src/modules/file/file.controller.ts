@@ -50,14 +50,10 @@ export class SmsFileController {
 
     @ApiServiceDecorator(Post('mine/select'), {
         operation: { summary: '当前登录客户查询自己的号码文件下拉' },
-        request: { source: 'body', type: SmsFileDto.SelectMineSmsFileDto },
         response: { type: SmsFileDto.SmsFileSelectResponseDto, isArray: true, description: '当前客户的号码文件列表' }
     })
-    public async httpBaseSmsSelectMineFile(
-        @CurrentPrincipal() principal: AuthPrincipal,
-        @Body() body: SmsFileDto.SelectMineSmsFileDto
-    ): Promise<SmsFileDto.SmsFileSelectResponseDto[]> {
-        return this.smsFileService.httpBaseSmsSelectMineFile(principal, body)
+    public async httpBaseSmsSelectMineFile(@CurrentPrincipal() principal: AuthPrincipal): Promise<SmsFileDto.SmsFileSelectResponseDto[]> {
+        return this.smsFileService.httpBaseSmsSelectMineFile(principal)
     }
 
     @ApiConsumes('multipart/form-data')

@@ -47,7 +47,7 @@ export class SmsTemplateController {
     @ApiServiceDecorator(Post('mine/column'), {
         operation: { summary: '当前登录客户分页查询自己的短信模板' },
         request: { source: 'body', type: SmsTemplateDto.ListMineSmsTemplateDto },
-        response: { type: SmsTemplateDto.SmsTemplatePageResponseDto, description: '当前客户的短信模板分页数据，列表项附带 appKeyIdOptions' }
+        response: { type: SmsTemplateDto.SmsTemplatePageResponseDto, description: '当前客户的短信模板分页数据' }
     })
     public async httpBaseSmsColumnMineTemplate(
         @CurrentPrincipal() principal: AuthPrincipal,
@@ -58,14 +58,12 @@ export class SmsTemplateController {
 
     @ApiServiceDecorator(Post('mine/select'), {
         operation: { summary: '当前登录客户查询已通过审核的短信模板' },
-        request: { source: 'body', type: SmsTemplateDto.SelectMineSmsTemplateDto },
         response: { type: SmsTemplateDto.SmsTemplateResponseDto, isArray: true, description: '可用于发送的短信模板' }
     })
     public async httpBaseSmsSelectMineTemplate(
-        @CurrentPrincipal() principal: AuthPrincipal,
-        @Body() body: SmsTemplateDto.SelectMineSmsTemplateDto
+        @CurrentPrincipal() principal: AuthPrincipal
     ): Promise<SmsTemplateDto.SmsTemplateResponseDto[]> {
-        return this.smsTemplateService.httpBaseSmsSelectMineTemplate(principal, body)
+        return this.smsTemplateService.httpBaseSmsSelectMineTemplate(principal)
     }
 
     @ApiServiceDecorator(Post('mine/delete'), {
