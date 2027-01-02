@@ -166,11 +166,9 @@ export class SmsAppService {
     }
 
     /** 当前登录客户查询自己的短信应用下拉。客户主键从网关身份解析，不接收 userKeyId。 */
-    public async httpBaseSmsSelectMineApp(
-        principal: AuthPrincipal,
-        body: SmsAppDto.SelectMineSmsAppDto
-    ): Promise<SmsAppDto.SmsAppSelectResponseDto[]> {
-        return this.httpBaseSmsSelectApp({ ...body, userKeyId: this.smsAppUtilsService.resolveCustomerKeyId(principal) })
+    public async httpBaseSmsSelectMineApp(principal: AuthPrincipal): Promise<SmsAppDto.SmsAppSelectResponseDto[]> {
+        const userKeyId = this.smsAppUtilsService.resolveCustomerKeyId(principal)
+        return this.httpBaseSmsSelectApp({ userKeyId, status: Schema.TbSmsAppStatus.ACTIVE })
     }
 
     /**分页查询客户短信应用。*/
@@ -205,7 +203,7 @@ export class SmsAppService {
         })
     }
 
-    /**查询短信应用下拉选项；客户和类型都是可选过滤条件。*/
+    /**查询短信应用下拉选项；客户、类型和状态都是可选过滤条件。*/
     public async httpBaseSmsSelectApp(body: SmsAppDto.SelectSmsAppDto): Promise<SmsAppDto.SmsAppSelectResponseDto[]> {
         return this.database.builder(this.repository, async qb => {
             qb.select(['t.keyId', 't.userKeyId', 't.appId', 't.appName', 't.appAlias', 't.status', 't.type', 't.pushUrl'])
@@ -214,6 +212,9 @@ export class SmsAppService {
             }
             if (isNotEmpty(body.type)) {
                 qb.andWhere('t.type = :type', { type: body.type })
+            }
+            if (isNotEmpty(body.status)) {
+                qb.andWhere('t.status = :status', { status: body.status })
             }
             return await qb.orderBy('t.createTime', 'DESC').getMany()
         })

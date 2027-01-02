@@ -50,10 +50,7 @@ export class SmsFileService {
     }
 
     /** 当前登录客户查询自己的号码文件下拉。客户主键从网关身份解析，不接收 userKeyId。 */
-    public async httpBaseSmsSelectMineFile(
-        principal: AuthPrincipal,
-        body: SmsFileDto.SelectMineSmsFileDto
-    ): Promise<SmsFileDto.SmsFileSelectResponseDto[]> {
+    public async httpBaseSmsSelectMineFile(principal: AuthPrincipal): Promise<SmsFileDto.SmsFileSelectResponseDto[]> {
         const userKeyId = this.smsFileUtilsService.resolveCustomerKeyId(principal)
         return this.database.builder(this.repository, async qb => {
             qb.select([
@@ -67,10 +64,10 @@ export class SmsFileService {
                 't.duplicateCount',
                 't.totalCount'
             ])
-            qb.andWhere('t.userKeyId = :userKeyId', { userKeyId })
-            if (isNotEmpty(body.status)) {
-                qb.andWhere('t.status = :status', { status: body.status })
-            }
+            qb.andWhere('t.userKeyId = :userKeyId AND t.status = :status', {
+                userKeyId,
+                status: Schema.TbSmsNumberFileStatus.VALIDATED
+            })
             return qb.orderBy('t.createTime', 'DESC').getMany()
         })
     }

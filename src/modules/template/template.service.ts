@@ -140,16 +140,10 @@ export class SmsTemplateService {
     }
 
     /** 当前登录客户查询已通过审核的模板，供发送页选择。 */
-    public async httpBaseSmsSelectMineTemplate(
-        principal: AuthPrincipal,
-        body: SmsTemplateDto.SelectMineSmsTemplateDto
-    ): Promise<SmsTemplateDto.SmsTemplateResponseDto[]> {
+    public async httpBaseSmsSelectMineTemplate(principal: AuthPrincipal): Promise<SmsTemplateDto.SmsTemplateResponseDto[]> {
         const userKeyId = this.smsTemplateUtilsService.resolveCustomerKeyId(principal)
         return this.database.builder(this.repository, async qb => {
             qb.andWhere('t.userKeyId = :userKeyId AND t.audit = :audit', { userKeyId, audit: Schema.TbSmsTemplateAudit.PASSED })
-            if (isNotEmpty(body.appKeyId)) {
-                qb.andWhere('t.appKeyId = :appKeyId', { appKeyId: body.appKeyId })
-            }
             return qb.orderBy('t.createTime', 'DESC').getMany()
         })
     }

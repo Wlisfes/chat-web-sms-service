@@ -60,6 +60,11 @@ export class SelectSmsAppDto {
     @IsOptional()
     @IsEnum(Schema.TbSmsAppType, { message: '短信类型格式错误' })
     type?: Schema.TbSmsAppType
+
+    @ApiProperty({ description: '短信应用状态', required: false, enum: Schema.TbSmsAppStatus })
+    @IsOptional()
+    @IsEnum(Schema.TbSmsAppStatus, { message: '短信应用状态格式错误' })
+    status?: Schema.TbSmsAppStatus
 }
 
 /** 当前登录客户新增短信应用入参：POST /app/mine/create。客户主键从网关身份解析，不接收 userKeyId。应用名称由客户填写。 */
@@ -88,7 +93,7 @@ export class ListMineSmsAppDto extends IntersectionType(
 ) {}
 
 /** 当前登录客户查询短信应用下拉入参：POST /app/mine/select。客户主键从网关身份解析。 */
-export class SelectMineSmsAppDto extends PartialType(PickType(Schema.TbSmsAppDto, ['status', 'type'] as const)) {}
+export class SelectMineSmsAppDto {}
 
 /** 响应：POST /app/create、POST /app/update（新增客户短信应用；更新客户短信应用）。 */
 export class SmsAppResponseDto extends OmitType(Schema.TbSmsAppDto, ['secret'] as const) {}

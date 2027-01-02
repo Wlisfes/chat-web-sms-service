@@ -29,14 +29,7 @@ export class ListMineSmsTemplateDto extends IntersectionType(
 ) {}
 
 /** 当前登录客户查询可用模板入参：POST /template/mine/select。只返回已通过审核的模板。 */
-export class SelectMineSmsTemplateDto {
-    @ApiProperty({ description: 'SMS 短信应用主键', required: false, example: 1002009 })
-    @IsOptional()
-    @Type(() => Number)
-    @IsInt({ message: '短信应用主键必须是整数' })
-    @Min(1, { message: '短信应用主键必须大于0' })
-    appKeyId?: number
-}
+export class SelectMineSmsTemplateDto {}
 
 /** 当前登录客户查询短信模板详情入参：POST /template/mine/resolve。 */
 export class ResolverMineSmsTemplateDto {
