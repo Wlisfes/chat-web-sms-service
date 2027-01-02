@@ -21,11 +21,11 @@ export class UpdateMineSmsTemplateDto extends PickType(Schema.TbSmsTemplateDto, 
     'htmlContent'
 ] as const) {}
 
-/** 当前登录客户分页查询短信模板入参：POST /template/mine/column。vague 模糊匹配模板名称或模板ID。 */
+/** 当前登录客户分页查询短信模板入参：POST /template/mine/column。vague 模糊匹配模板名称。 */
 export class ListMineSmsTemplateDto extends IntersectionType(
     PageDto,
     VagueDto,
-    PartialType(PickType(Schema.TbSmsTemplateDto, ['templateId', 'templateName', 'type', 'audit'] as const))
+    PartialType(PickType(Schema.TbSmsTemplateDto, ['templateName', 'type', 'audit'] as const))
 ) {}
 
 /** 当前登录客户查询可用模板入参：POST /template/mine/select。只返回已通过审核的模板。 */
